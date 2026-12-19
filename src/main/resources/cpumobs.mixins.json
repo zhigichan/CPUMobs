@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zhigichan.cpumobs.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MobMixin",
+    "CreeperMixin",
+    "ZombieMixin",
+    "SkeletonMixin",
+    "PrimedTntMixin",
+    "LevelMixin",
+    "ServerChunkCacheMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
