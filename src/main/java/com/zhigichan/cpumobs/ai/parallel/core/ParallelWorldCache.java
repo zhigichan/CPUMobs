@@ -57,6 +57,10 @@ public final class ParallelWorldCache {
             chunks.remove(pos.toLong());
         }
 
+        public boolean hasChunk(int bx, int bz) {
+            return chunks.containsKey(ChunkPos.asLong(bx >> 4, bz >> 4));
+        }
+
         public BlockState getBlockState(int bx, int by, int bz) {
             if (by < minBuildHeight || by >= maxBuildHeight) return AIR;
             LevelChunk chunk = chunks.get(ChunkPos.asLong(bx >> 4, bz >> 4));

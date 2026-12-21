@@ -122,6 +122,10 @@ public class CpuEngine {
                     if (chair == null) continue;
 
                     occupied++;
+                    if (chair.worldCache == null || !chair.worldCache.hasChunk((int) Math.floor(chair.pos.x), (int) Math.floor(chair.pos.z))) {
+                        continue;
+                    }
+
                     boolean forceGridRefresh = ((tickNum + seatIndex) & 3) == 0;
 
                     Vec3 push = (chair.isDead || chair.isTnt) ? Vec3.ZERO : HitboxSolver.resolveCollisions(chair);

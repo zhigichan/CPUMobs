@@ -18,8 +18,10 @@ public abstract class LevelMixin {
 
     @Inject(method = "guardEntityTick", at = @At("HEAD"), cancellable = true)
     private void cpumobs$fastParallelBridge(Consumer<Entity> consumerEntity, Entity entity, CallbackInfo ci) {
-        if (!this.isClientSide && entity instanceof IParallelMob parallelMob && parallelMob.cpumobs$getChair() != null) {
-            parallelMob.cpumobs$serverBridgeTick();
+        if (!this.isClientSide && entity instanceof IParallelMob parallelMob) {
+            if (parallelMob.cpumobs$getChair() != null) {
+                parallelMob.cpumobs$serverBridgeTick();
+            }
             ci.cancel();
         }
     }

@@ -93,11 +93,27 @@ public class CpuMobs {
         ServerLevel overworld = event.getServer().overworld();
         ParallelWorldSensor.worldDayTime = overworld.getDayTime();
         ParallelWorldSensor.isRaining = overworld.isRaining();
+
+        boolean checkSimDistance = (event.getServer().getTickCount() % 20) == 0;
+
         for (ServerLevel level : event.getServer().getAllLevels()) {
             com.zhigichan.cpumobs.ai.parallel.core.ParallelExplosionSolver.flushExplosionsOnMainThread(level);
             com.zhigichan.cpumobs.ai.parallel.core.ParallelNaturalSpawner.flushSpawnsOnMainThread(level, 16);
-            ParallelWorldSensor.worldDayTime = overworld.getDayTime();
-            ParallelWorldSensor.isRaining = overworld.isRaining();
+
+            if (checkSimDistance && !CpuEngine.allowedCores.isEmpty()) {
+                for (Entity entity : level.getEntities().getAll()) {
+                    if (entity instanceof com.zhigichan.cpumobs.ai.IParallelMob parallelMob) {
+                        boolean inSim = level.isPositionEntityTicking(entity.blockPosition());
+                        int currentCore = parallelMob.cpumobs$getAssignedCore();
+                        if (!inSim && currentCore != -1) {
+                            parallelMob.cpumobs$unseat();
+                        } else if (inSim && currentCore == -1) {
+                            int bestCore = com.zhigichan.cpumobs.thread.ChairPool.pickLeastLoadedCore();
+                            parallelMob.cpumobs$assignToCore(bestCore);
+                        }
+                    }
+                }
+            }
         }
     }
 

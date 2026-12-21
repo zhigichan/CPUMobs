@@ -2,10 +2,10 @@ package com.zhigichan.cpumobs.ai.parallel.goal;
 
 import com.zhigichan.cpumobs.ai.parallel.brain.ParallelMobContext;
 import com.zhigichan.cpumobs.ai.parallel.brain.ParallelSkeletonContext;
-import com.zhigichan.cpumobs.ai.parallel.brain.ParallelZombieContext;
 import com.zhigichan.cpumobs.ai.parallel.core.ParallelGoal;
 import com.zhigichan.cpumobs.ai.parallel.core.ParallelWorldSensor;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
@@ -38,14 +38,11 @@ public class ParallelFleeSunGoal extends ParallelGoal {
         if (!ctx.isOnFire) {
             return false;
         }
-        if (ctx instanceof ParallelZombieContext zCtx && zCtx.hasHelmet) {
-            return false;
-        }
         if (ctx instanceof ParallelSkeletonContext sCtx && sCtx.hasHelmet) {
             return false;
         }
         int bx = Mth.floor(ctx.chair.pos.x);
-        int by = Mth.floor(ctx.chair.pos.y + 0.5);
+        int by = Mth.floor(ctx.chair.pos.y + ctx.eyeHeight);
         int bz = Mth.floor(ctx.chair.pos.z);
         if (ParallelWorldSensor.getSkyLight(ctx.chair, bx, by, bz) < 15) {
             return false;
@@ -72,9 +69,10 @@ public class ParallelFleeSunGoal extends ParallelGoal {
 
             BlockState at = ParallelWorldSensor.getBlockState(ctx.chair, tx, ty, tz);
             BlockState below = ParallelWorldSensor.getBlockState(ctx.chair, tx, ty - 1, tz);
-            if (!at.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) continue;
-            if (below.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) continue;
-            if (ParallelWorldSensor.getSkyLight(ctx.chair, tx, ty + 1, tz) >= 15) continue;
+            boolean isWater = at.getFluidState().is(FluidTags.WATER);
+            if (!isWater && !at.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) continue;
+            if (!isWater && below.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty()) continue;
+            if (!isWater && ParallelWorldSensor.getSkyLight(ctx.chair, tx, Mth.floor(ty + ctx.eyeHeight), tz) >= 15) continue;
 
             this.wantedX = tx + 0.5;
             this.wantedY = ty;
