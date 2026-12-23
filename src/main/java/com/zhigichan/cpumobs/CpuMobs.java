@@ -60,75 +60,21 @@ public class CpuMobs {
         ParallelSpawner.clear();
         WorldBlockCache.clearAll();
         ParallelEventQueues.clearAll();
-
     }
 
     private void onServerTickPre(final ServerTickEvent.Pre event) {
         List<ServerLevel> levels = new ArrayList<>();
+        boolean doCompact = (event.getServer().getTickCount() % 20) == 0;
         for (ServerLevel level : event.getServer().getAllLevels()) {
             levels.add(level);
             ParallelSpawner.flushSpawnsOnMainThread(level, 16);
             ParallelEventQueues.flushForLevel(level);
 
-            if ((event.getServer().getTickCount() % 20) == 0) {
-                inspectNearestMobForPlayers(level);
-            }
-
-            if ((event.getServer().getTickCount() % 20) == 0) {
+            if (doCompact) {
                 ((IParallelWorld) level).cpumobs$getMobTable().compactIfNeeded(level);
             }
         }
         ACTIVE_LEVELS = levels;
         WorldBlockCache.capturePlayers(levels);
     }
-
-
-    private static void inspectNearestMobForPlayers(ServerLevel level) {
-        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
-            net.minecraft.world.entity.Mob nearest = level.getNearestEntity(
-                    net.minecraft.world.entity.Mob.class,
-                    net.minecraft.world.entity.ai.targeting.TargetingConditions.forNonCombat().range(12.0),
-                    player,
-                    player.getX(), player.getY(), player.getZ(),
-                    player.getBoundingBox().inflate(12.0)
-            );
-
-            if (nearest == null) {
-                continue;
-            }
-
-            com.zhigichan.cpumobs.api.IParallelEntity pe = (com.zhigichan.cpumobs.api.IParallelEntity) nearest;
-            String mode = pe.cpumobs$isParallelManaged() ? "§aПАРАЛЛ #" + pe.cpumobs$getSlotId() : "§cВАНИЛЬ";
-
-            net.minecraft.world.entity.LivingEntity aggro = nearest.getTarget();
-            String targetStr = (aggro != null) ? aggro.getName().getString() : "нет";
-
-            String goalStr = nearest.goalSelector.getAvailableGoals().stream()
-                    .filter(net.minecraft.world.entity.ai.goal.WrappedGoal::isRunning)
-                    .map(g -> g.getGoal().getClass().getSimpleName())
-                    .findFirst()
-                    .orElse("простой");
-
-            net.minecraft.world.level.pathfinder.Path path = nearest.getNavigation().getPath();
-            String pathStr = (path == null || path.isDone())
-                    ? "пути нет"
-                    : "точка " + path.getNextNodeIndex() + "/" + path.getNodeCount();
-
-            int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, nearest.blockPosition());
-            int blk = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, nearest.blockPosition());
-
-            boolean onGround = nearest.onGround();
-            boolean canSee = (aggro != null) && nearest.getSensing().hasLineOfSight(aggro);
-            boolean hasPath = nearest.getNavigation().getPath() != null;
-            String info = String.format(
-                    "§6%s §7[%s§7] | Цель: §e%s §7| ИИ: §b%s §7| onGround=%s see=%s path=%s §7| §d%s",
-                    nearest.getName().getString(), mode, targetStr, goalStr,
-                    onGround, canSee, hasPath,
-                    com.zhigichan.cpumobs.world.ParallelPathFinder.LAST_DEBUG_REASON
-            );
-            player.displayClientMessage(net.minecraft.network.chat.Component.literal(info), false);
-
-        }
-    }
-
 }
