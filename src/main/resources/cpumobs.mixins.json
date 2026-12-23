@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zhigichan.cpumobs.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "EntityMixin",
+    "LivingEntityMixin",
+    "ServerLevelMixin",
+    "EntityCallbacksMixin",
+    "ServerChunkCacheMixin",
+    "LevelMixin",
+    "SensingMixin",
+    "MobMixin",
+    "PathNavigationMixin",
+    "GroundPathNavigationMixin",
+    "NearestAttackableTargetGoalMixin",
+    "AvoidEntityGoalMixin",
+    "AnimalMixin",
+    "PoiManagerMixin",
+    "ClassInstanceMultiMapMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

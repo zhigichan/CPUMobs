@@ -1,0 +1,34 @@
+# Обязательные параметры загрузчика
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+# Блок миксинов должен идти ДО списков зависимостей мода!
+[[mixins]]
+config = "cpumobs.mixins.json"
+
+
+# Регистрация самого мода
+[[mods]]
+modId="cpumobs"
+version="1.0.0"
+displayName="Cpu Mobs"
+description='''
+Мод для распределения вычислений ИИ мобов по отдельным потокам процессора.
+'''
+
+# Зависимость от самого NeoForge
+[[dependencies.cpumobs]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+# Зависимость от Майнкрафта 1.21.1
+[[dependencies.cpumobs]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
