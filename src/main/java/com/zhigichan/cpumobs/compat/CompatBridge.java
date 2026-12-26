@@ -31,7 +31,7 @@ public final class CompatBridge {
     }
 
     public static boolean shouldBypassTravelThrottle(Entity entity) {
-        return SableCompat.getActiveSubLevel(entity) != null;
+        return SableCompat.hasActiveSubLevel(entity);
     }
 
     public static void clearAll() {
