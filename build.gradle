@@ -133,9 +133,11 @@ configurations {
 }
 
 dependencies {
-    implementation "org.jctools:jctools-core:4.0.5"
-    localRuntime "org.jctools:jctools-core:4.0.5"
+    implementation "org.jctools:jctools-core:4.0.7"
     jarJar("org.jctools:jctools-core:[4.0.5,5.0)")
+
+
+
 
     // Скачивает Create 6.0.10 для 1.21.1 из официального Maven (только для компиляции)
     compileOnly files("libs/create-1.21.1-6.0.10.jar")
