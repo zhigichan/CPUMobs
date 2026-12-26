@@ -225,19 +225,20 @@ public class ModConfig {
     }
     private static boolean matchesPatternList(ResourceLocation key, List<? extends String> patterns) {
         String fullId = key.toString();
-        String namespaceWildcard = key.getNamespace() + ":";
+        String namespaceWildcard = key.getNamespace() + ":*";
         for (int i = 0; i != patterns.size(); i++) {
             String raw = patterns.get(i);
             if (raw == null) continue;
             String p = raw.trim();
-            if (p.equals("") || p.equals(fullId) || p.equals(namespaceWildcard)) {
+            if (p.equals("*") || p.equals(fullId) || p.equals(namespaceWildcard)) {
                 return true;
             }
         }
         return false;
     }
+
     public static boolean isEntityAllowed(EntityType<?> type) {
-        if (!ENABLE_ASYNC_MOBS.get()) return false;
+        if (!ENABLE_ASYNC_MOBS.get() || type == EntityType.PLAYER) return false;
         return ALLOWED_CACHE.computeIfAbsent(type, t -> {
             ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(t);
             if (key == null) return false;
