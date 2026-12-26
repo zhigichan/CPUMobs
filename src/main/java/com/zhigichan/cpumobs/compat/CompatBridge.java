@@ -13,6 +13,10 @@ public final class CompatBridge {
         return com.zhigichan.cpumobs.ModConfig.FORCE_MAIN_THREAD_PHYSICS.get();
     }
 
+    public static boolean isTrackingSubLevel(Entity entity) {
+        return SableCompat.IS_LOADED && SableCompat.isTrackingSubLevel(entity);
+    }
+
     public static void stepMainThreadPhysics(Entity entity) {
         entity.setOldPosAndRot();
         if (entity instanceof LivingEntity living) {
