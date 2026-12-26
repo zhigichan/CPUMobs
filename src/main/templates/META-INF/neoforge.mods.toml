@@ -28,13 +28,6 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.cpumobs]]
-modId="java"
-type="required"
-versionRange="[21,)"
-ordering="NONE"
-side="BOTH"
-
-[[dependencies.cpumobs]]
 modId="lithium"
 type="optional"
 versionRange="[0.14.0,)"
