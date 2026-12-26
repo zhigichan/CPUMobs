@@ -81,10 +81,10 @@ public abstract class PathNavigationMixin implements IPathCacheHolder {
         Level lvl = this.mob.level();
         if (lvl.isClientSide) return false;
         MinecraftServer server = lvl.getServer();
-        if (com.zhigichan.cpumobs.compat.SableCompat.IS_LOADED
-                && dev.ryanhcode.sable.Sable.HELPER.getTrackingSubLevel(this.mob) != null) {
+        if (com.zhigichan.cpumobs.compat.CompatBridge.isTrackingSubLevel(this.mob)) {
             return false;
         }
+
         return server != null && Thread.currentThread() != server.getRunningThread();
     }
 
