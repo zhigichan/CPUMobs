@@ -238,6 +238,11 @@ public final class WorldBlockCache {
         }
 
         @javax.annotation.Nullable
+        public LevelChunk getChunk(int chunkX, int chunkZ) {
+            return chunks.get(ChunkPos.asLong(chunkX, chunkZ));
+        }
+
+        @javax.annotation.Nullable
         public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) {
             if (pos.getY() < minBuildHeight || pos.getY() >= maxBuildHeight) return null;
             LevelChunk chunk = chunks.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));

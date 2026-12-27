@@ -29,6 +29,10 @@ public final class CpuMobsMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".compat.create.")) {
             return LoadingModList.get().getModFileById("create") != null;
         }
+        if (mixinClassName.contains(".compat.barched.")) {
+            var modFile = LoadingModList.get().getModFileById("barched");
+            return modFile != null && modFile.versionString().startsWith("0.0.13");
+        }
         return true;
     }
 

@@ -6,6 +6,7 @@ import com.zhigichan.cpumobs.api.IParallelWorld;
 import com.zhigichan.cpumobs.engine.SpatialGrid;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,7 +22,7 @@ public abstract class EntityCallbacksMixin {
 
     @Inject(method = "onTickingStart(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"))
     private void cpumobs$onTickingStart(Entity entity, CallbackInfo ci) {
-        if (!(entity instanceof Player) && ModConfig.isEntityAllowed(entity.getType())) {
+        if (!(entity instanceof Player) && !(entity instanceof HangingEntity) && ModConfig.isEntityAllowed(entity.getType())) {
             IParallelEntity parallelEntity = (IParallelEntity) entity;
             parallelEntity.cpumobs$setParallelManaged(true);
             ((IParallelWorld) this.this$0).cpumobs$getMobTable().allocate(entity);

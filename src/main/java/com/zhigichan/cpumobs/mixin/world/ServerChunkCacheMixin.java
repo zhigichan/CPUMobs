@@ -46,4 +46,27 @@ public abstract class ServerChunkCacheMixin {
             ParallelSpawner.publishFrameChunks(this.level);
         }
     }
+
+    @Shadow @Final Thread mainThread;
+
+    @org.spongepowered.asm.mixin.injection.Inject(
+            method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;",
+            at = @org.spongepowered.asm.mixin.injection.At("HEAD"),
+            cancellable = true
+    )
+    private void cpumobs$fastWorkerGetChunk(
+            int chunkX,
+            int chunkZ,
+            net.minecraft.world.level.chunk.status.ChunkStatus requiredStatus,
+            boolean load,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.level.chunk.ChunkAccess> cir
+    ) {
+        if (Thread.currentThread() != this.mainThread && ModConfig.ENABLE_ASYNC_MOBS.get()) {
+            com.zhigichan.cpumobs.world.WorldBlockCache.DimensionCache cache =
+                    com.zhigichan.cpumobs.world.WorldBlockCache.getDimension(this.level.dimension());
+            if (cache != null) {
+                cir.setReturnValue(cache.getChunk(chunkX, chunkZ));
+            }
+        }
+    }
 }

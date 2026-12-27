@@ -73,20 +73,22 @@ neoForge {
                     '-XX:+UnlockExperimentalVMOptions',
                     '-XX:+EnableJVMCIProduct',
                     '-XX:+EnableJVMCI'
+                    //'-XX:StartFlightRecording=delay=20s,duration=60s,settings=profile,filename=alloc.jfr'
             )
         }
 
         server {
             server()
-            programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        }
-        // This run config launches GameTestServer and runs all registered gametests, then exits.
-        // By default, the server will crash when no gametests are provided.
-        // The gametest system is also enabled by default for other run configs under the /test command.
-        gameTestServer {
-            type = "gameTestServer"
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            jvmArguments.addAll(
+                    '-Xms8G',
+                    '-Xmx8G',
+                    '-XX:+UseG1GC',
+                    '-XX:+UnlockExperimentalVMOptions',
+                    '-XX:+EnableJVMCIProduct',
+                    '-XX:+EnableJVMCI'
+
+            )
         }
 
         data {

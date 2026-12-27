@@ -56,7 +56,13 @@ public final class HitboxSolver {
                     List<Entity> cell = SpatialGrid.getCell(SpatialGrid.packKey(dimHash, cx, cy, cz));
                     if (cell == null) continue;
 
-                    for (Entity other : cell) {
+                    for (int i = 0, cellSize = cell.size(); i != cellSize; i++) {
+                        Entity other;
+                        try {
+                            other = cell.get(i);
+                        } catch (IndexOutOfBoundsException ignored) {
+                            break;
+                        }
                         if (other == null || other == current || !(other instanceof LivingEntity living) || !living.isAlive()
                                 || living.noPhysics || current.isPassengerOfSameVehicle(other)) {
                             continue;

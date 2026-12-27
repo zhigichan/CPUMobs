@@ -1,5 +1,7 @@
 package com.zhigichan.cpumobs.mixin.world;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.zhigichan.cpumobs.ModConfig;
 import com.zhigichan.cpumobs.api.IParallelEntity;
 import com.zhigichan.cpumobs.api.IParallelWorld;
@@ -61,51 +63,73 @@ public abstract class LevelMixin {
                 && ModConfig.ENABLE_ASYNC_MOBS.get();
     }
 
-    @Inject(method = "getRandom", at = @At("HEAD"), cancellable = true)
-    private void cpumobs$safeGetRandom(CallbackInfoReturnable<RandomSource> cir) {
+    @WrapMethod(method = "playSound(Lnet/minecraft/world/entity/player/Player;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V")
+    private void cpumobs$queuePlaySound(
+            @Nullable Player player,
+            double x, double y, double z,
+            SoundEvent sound, SoundSource source,
+            float volume, float pitch,
+            Operation<Void> original
+    ) {
         if (this.cpumobs$isWorkerThread()) {
-            cir.setReturnValue(FastThreadSafeRandom.INSTANCE);
+            ParallelEventQueues.SOUNDS.offer(new ParallelEventQueues.SoundTask(
+                    this.dimension(), x, y, z, sound, source, volume, pitch
+            ));
+            return;
         }
+        original.call(player, x, y, z, sound, source, volume, pitch);
     }
 
-    @Inject(method = "getBlockState", at = @At("HEAD"), cancellable = true)
-    private void cpumobs$safeGetBlockState(BlockPos pos, CallbackInfoReturnable<BlockState> cir) {
+    @WrapMethod(method = "getRandom")
+    private RandomSource cpumobs$safeGetRandom(Operation<RandomSource> original) {
+        if (this.cpumobs$isWorkerThread()) {
+            return FastThreadSafeRandom.INSTANCE;
+        }
+        return original.call();
+    }
+
+    @WrapMethod(method = "getBlockState")
+    private BlockState cpumobs$safeGetBlockState(BlockPos pos, Operation<BlockState> original) {
         if (this.cpumobs$isWorkerThread()) {
             WorldBlockCache.DimensionCache cache = WorldBlockCache.getDimension(this.dimension());
             if (cache != null) {
-                cir.setReturnValue(cache.getBlockState(pos.getX(), pos.getY(), pos.getZ()));
+                return cache.getBlockState(pos.getX(), pos.getY(), pos.getZ());
             }
         }
+        return original.call(pos);
     }
 
-    @Inject(method = "getFluidState", at = @At("HEAD"), cancellable = true)
-    private void cpumobs$safeGetFluidState(BlockPos pos, CallbackInfoReturnable<FluidState> cir) {
+    @WrapMethod(method = "getFluidState")
+    private FluidState cpumobs$safeGetFluidState(BlockPos pos, Operation<FluidState> original) {
         if (this.cpumobs$isWorkerThread()) {
             WorldBlockCache.DimensionCache cache = WorldBlockCache.getDimension(this.dimension());
             if (cache != null) {
-                cir.setReturnValue(cache.getBlockState(pos.getX(), pos.getY(), pos.getZ()).getFluidState());
+                return cache.getBlockState(pos.getX(), pos.getY(), pos.getZ()).getFluidState();
             }
         }
+        return original.call(pos);
     }
 
-    @Inject(method = "getBlockEntity", at = @At("HEAD"), cancellable = true)
-    private void cpumobs$safeGetBlockEntity(BlockPos pos, CallbackInfoReturnable<BlockEntity> cir) {
+    @WrapMethod(method = "getBlockEntity")
+    private BlockEntity cpumobs$safeGetBlockEntity(BlockPos pos, Operation<BlockEntity> original) {
         if (this.cpumobs$isWorkerThread()) {
             WorldBlockCache.DimensionCache cache = WorldBlockCache.getDimension(this.dimension());
             if (cache != null) {
-                cir.setReturnValue(cache.getBlockEntity(pos));
+                return cache.getBlockEntity(pos);
             }
         }
+        return original.call(pos);
     }
 
-    @Inject(method = "isLoaded", at = @At("HEAD"), cancellable = true)
-    private void cpumobs$safeIsLoaded(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+    @WrapMethod(method = "isLoaded")
+    private boolean cpumobs$safeIsLoaded(BlockPos pos, Operation<Boolean> original) {
         if (this.cpumobs$isWorkerThread()) {
             WorldBlockCache.DimensionCache cache = WorldBlockCache.getDimension(this.dimension());
             if (cache != null) {
-                cir.setReturnValue(cache.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4));
+                return cache.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
             }
         }
+        return original.call(pos);
     }
 
     @Inject(

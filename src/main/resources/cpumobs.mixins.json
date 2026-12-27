@@ -11,6 +11,7 @@
     "ai.PathNavigationMixin",
     "ai.PoiManagerMixin",
     "ai.SensingMixin",
+    "compat.barched.BarchedItemFrameMixin",
     "compat.create.AbstractContraptionEntityMixin",
     "compat.create.CreateTravelMixin",
     "compat.lithium.LithiumNavigationMixin",
@@ -26,6 +27,7 @@
     "world.EntityCallbacksMixin",
     "world.EntitySectionMixin",
     "world.LevelMixin",
+    "world.PathNavigationRegionMixin",
     "world.ServerChunkCacheMixin",
     "world.ServerLevelMixin"
   ],
