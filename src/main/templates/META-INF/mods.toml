@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="cpumobs"
+version="1.3.8"
+displayName="Cpu Mobs"
+authors="zhigichan"
+description='''
+Асинхронное вычисление сущностей в потоках
+'''
+
+[[dependencies.cpumobs]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.32,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.cpumobs]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.cpumobs]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"

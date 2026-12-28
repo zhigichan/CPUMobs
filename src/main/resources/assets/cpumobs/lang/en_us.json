@@ -1,0 +1,13 @@
+{
+  "itemGroup.cpumobs": "Example Mod Tab",
+  "block.cpumobs.example_block": "Example Block",
+  "item.cpumobs.example_item": "Example Item",
+
+  "cpumobs.configuration.title": "CPUMobs Configs",
+  "cpumobs.configuration.section.cpumobs.common.toml": "CPUMobs Configs",
+  "cpumobs.configuration.section.cpumobs.common.toml.title": "CPUMobs Configs",
+  "cpumobs.configuration.items": "Item List",
+  "cpumobs.configuration.logDirtBlock": "Log Dirt Block",
+  "cpumobs.configuration.magicNumberIntroduction": "Magic Number Text",
+  "cpumobs.configuration.magicNumber": "Magic Number"
+}

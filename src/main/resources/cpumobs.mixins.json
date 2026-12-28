@@ -1,0 +1,36 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.zhigichan.cpumobs.mixin",
+  "plugin": "com.zhigichan.cpumobs.mixin.CpuMobsMixinPlugin",
+  "refmap": "cpumobs.refmap.json",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "ai.AvoidEntityGoalMixin",
+    "ai.GroundPathNavigationMixin",
+    "ai.NearestAttackableTargetGoalMixin",
+    "ai.PathNavigationMixin",
+    "ai.PoiManagerMixin",
+    "ai.SensingMixin",
+    "ai.SmartVillagerPointMixin",
+    "compat.create.AbstractContraptionEntityMixin",
+    "compat.create.CreateTravelMixin",
+    "compat.tacz.TaczSyncedEntityDataMixin",
+    "entity.AnimalMixin",
+    "entity.AttributeMapMixin",
+    "entity.EntityMixin",
+    "entity.ItemEntityMixin",
+    "entity.LivingEntityMixin",
+    "entity.MobMixin",
+    "world.ClassInstanceMultiMapMixin",
+    "world.EntityCallbacksMixin",
+    "world.EntitySectionMixin",
+    "world.LevelMixin",
+    "world.PathNavigationRegionMixin",
+    "world.ServerChunkCacheMixin",
+    "world.ServerLevelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
