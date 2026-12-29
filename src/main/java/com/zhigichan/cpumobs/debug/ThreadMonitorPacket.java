@@ -2,8 +2,10 @@ package com.zhigichan.cpumobs.debug;
 
 import com.zhigichan.cpumobs.CpuMobs;
 import com.zhigichan.cpumobs.client.ThreadMonitorScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
@@ -52,6 +54,12 @@ public class ThreadMonitorPacket {
         CHANNEL.sendToServer(new RequestPayload(active));
     }
 
+    private static boolean canAccessMonitor(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) return false;
+        return server.isSingleplayerOwner(player.getGameProfile()) || player.hasPermissions(2);
+    }
+
     public record CoreSnapshot(int coreId, int slots, float tps, float[] historyMs) {
         public static CoreSnapshot decode(FriendlyByteBuf buf) {
             int id = buf.readInt();
@@ -90,6 +98,9 @@ public class ThreadMonitorPacket {
             context.enqueueWork(() -> {
                 ServerPlayer serverPlayer = context.getSender();
                 if (serverPlayer != null && payload.active()) {
+                    if (!canAccessMonitor(serverPlayer)) {
+                        return;
+                    }
                     List<CoreSnapshot> list = new ArrayList<>();
                     for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
                         list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
@@ -121,14 +132,18 @@ public class ThreadMonitorPacket {
 
         public static void handle(SyncPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
             NetworkEvent.Context context = ctxSupplier.get();
-            context.enqueueWork(() -> ClientHandler.update(payload.cores()));
+            context.enqueueWork(() -> ClientHandler.updateAndOpen(payload.cores()));
             context.setPacketHandled(true);
         }
     }
 
     private static class ClientHandler {
-        private static void update(List<CoreSnapshot> cores) {
+        private static void updateAndOpen(List<CoreSnapshot> cores) {
             ThreadMonitorScreen.updateData(cores);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null) {
+                mc.setScreen(new ThreadMonitorScreen());
+            }
         }
     }
 }

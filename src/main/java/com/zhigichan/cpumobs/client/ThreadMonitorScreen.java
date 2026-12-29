@@ -28,7 +28,6 @@ public class ThreadMonitorScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        ThreadMonitorPacket.sendToServer(true);
     }
 
     @Override

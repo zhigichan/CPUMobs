@@ -2,6 +2,7 @@ package com.zhigichan.cpumobs.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zhigichan.cpumobs.CpuMobs;
+import com.zhigichan.cpumobs.debug.ThreadMonitorPacket;
 import com.zhigichan.cpumobs.thread.CpuEngine;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -41,8 +42,8 @@ public final class CpuMobsClient {
                 CpuEngine.isServerPaused = mc.isPaused();
             }
             while (OPEN_MONITOR_KEY.consumeClick()) {
-                if (mc.screen == null) {
-                    mc.setScreen(new ThreadMonitorScreen());
+                if (mc.screen == null && mc.player != null) {
+                    ThreadMonitorPacket.sendToServer(true);
                 }
             }
         }
