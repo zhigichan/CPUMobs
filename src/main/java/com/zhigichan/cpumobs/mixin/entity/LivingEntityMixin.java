@@ -133,13 +133,9 @@ public abstract class LivingEntityMixin {
             if (self.isAlive()
                     && ModConfig.ENABLE_ASYNC_MOBS.get()
                     && ((IParallelEntity) self).cpumobs$isParallelManaged()) {
-                int interval = Math.max(1, ModConfig.PUSH_TICK_INTERVAL.get());
-                int tickPhase = Math.floorMod(cpumobs$spreadHash(self.tickCount, self.getId()), interval);
-                if (tickPhase == 0) {
-                    SpatialGrid.updateEntityCell(self);
-                    HitboxSolver.applyCrowdPush(self, ModConfig.PUSH_IMPULSE_SCALE.get());
-                    BlockPushSolver.resolveBlockPush(self);
-                }
+                SpatialGrid.updateEntityCell(self);
+                HitboxSolver.applyCrowdPush(self, 1.0);
+                BlockPushSolver.resolveBlockPush(self);
             }
             ci.cancel();
         }

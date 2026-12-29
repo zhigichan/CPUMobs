@@ -2,13 +2,11 @@ package com.zhigichan.cpumobs;
 
 import com.zhigichan.cpumobs.api.IParallelEntity;
 import com.zhigichan.cpumobs.api.IParallelWorld;
-import com.zhigichan.cpumobs.debug.VillagerDebugTracker;
 import com.zhigichan.cpumobs.engine.SpatialGrid;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -27,16 +25,6 @@ public final class CpuMobsCommands {
                                     ModConfig.clearEntityFilterCache();
                                     CpuMobs.syncAllEntitiesWithConfig(ctx.getSource().getServer());
                                     ctx.getSource().sendSuccess(() -> Component.literal("Фильтры CpuMobs обновлены и применены ко всем сущностям!"), false);
-                                    return 1;
-                                })
-                        )
-                        .then(Commands.literal("debugvillager")
-                                .executes(ctx -> {
-                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                    boolean enabled = VillagerDebugTracker.toggle(player.getUUID());
-                                    ctx.getSource().sendSuccess(() -> Component.literal(
-                                            enabled ? "Дебаг ближайшего жителя: ВКЛЮЧЕН" : "Дебаг ближайшего жителя: ВЫКЛЮЧЕН"
-                                    ), false);
                                     return 1;
                                 })
                         )

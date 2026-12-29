@@ -38,13 +38,6 @@ public class ModConfig {
 
     // Секция настроек расталкивания хитбоксов (Hitbox Push Settings)
     public static final ModConfigSpec.BooleanValue ENABLE_CROWD_PUSH;
-    public static final ModConfigSpec.IntValue PUSH_TICK_INTERVAL;
-    public static final ModConfigSpec.IntValue MAX_PUSH_NEIGHBORS;
-    public static final ModConfigSpec.IntValue MAX_CRAMMING_CHECK_NEIGHBORS;
-    public static final ModConfigSpec.DoubleValue PUSH_IMPULSE_SCALE;
-    public static final ModConfigSpec.DoubleValue MIN_PENETRATION_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue MAX_PENETRATION_MULTIPLIER;
-    public static final ModConfigSpec.DoubleValue MAX_TOTAL_PUSH_SPEED;
     public static final ModConfigSpec.BooleanValue ENABLE_CROWD_CRAMMING;
 
     private static final Map<EntityType<?>, Boolean> ALLOWED_CACHE = new ConcurrentHashMap<>();
@@ -163,36 +156,12 @@ public class ModConfig {
 
         BUILDER.pop();
 
-        BUILDER.push("Hitbox Push Settings");
+        BUILDER.push("Hitbox Push/Limit Settings");
 
         ENABLE_CROWD_PUSH = BUILDER
                 .comment("Включить многопоточное расталкивание хитбоксов между сущностями (false = мобы проходят сквозь друг друга без нагрузки на CPU).")
                 .define("enable_crowd_push", true);
 
-        PUSH_TICK_INTERVAL = BUILDER
-                .comment("Интервал расчёта расталкивания в тиках (1 = каждый тик как в ванили, 2 = раз в 2 тика с экономией 2x CPU, 4 = для огромных толп).")
-                .defineInRange("push_tick_interval", 2, 1, 10);
-
-        MAX_PUSH_NEIGHBORS = BUILDER
-                .comment("Максимальное количество пересекающихся соседей, от которых суммируется импульс выталкивания за один расчёт.")
-                .defineInRange("max_push_neighbors", 8, 1, 32);
-
-        MAX_CRAMMING_CHECK_NEIGHBORS = BUILDER
-                .comment("Максимальное количество проверяемых соседей для подсчёта удушья (должно быть больше игрового правила maxEntityCramming = 24).")
-                .defineInRange("max_cramming_check_neighbors", 26, 4, 64);
-
-        PUSH_IMPULSE_SCALE = BUILDER
-                .comment("Базовый множитель силы расталкивания (при увеличении push_tick_interval рекомендуется пропорционально поднимать силу).")
-                .defineInRange("push_impulse_scale", 1.6, 0.1, 5.0);
-        MIN_PENETRATION_MULTIPLIER = BUILDER
-                .comment("Минимальный коэффициент выталкивания при лёгком касании краями хитбоксов.")
-                .defineInRange("min_penetration_multiplier", 1.0, 0.1, 2.0);
-        MAX_PENETRATION_MULTIPLIER = BUILDER
-                .comment("Максимальный коэффициент усиления выталкивания при глубоком проникновении мобов друг в друга.")
-                .defineInRange("max_penetration_multiplier", 1.6, 1.0, 8.0);
-        MAX_TOTAL_PUSH_SPEED = BUILDER
-                .comment("Максимальная суммарная скорость выталкивания за один тик (в блоках/тик), предотвращающая резкое выстреливание мобов из толпы.")
-                .defineInRange("max_total_push_speed", 0.24, 0.05, 1.5);
         ENABLE_CROWD_CRAMMING = BUILDER
                 .comment("Включить ванильный урон от удушья (maxEntityCramming), если в одной точке скопилось слишком много мобов.")
                 .define("enable_crowd_cramming", true);

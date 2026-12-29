@@ -5,13 +5,14 @@ import com.zhigichan.cpumobs.api.IParallelEntity;
 import com.zhigichan.cpumobs.world.WorldBlockCache;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.sensing.Sensing;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Final;
@@ -46,55 +47,25 @@ public abstract class SensingMixin {
 
         boolean visible = false;
         WorldBlockCache.DimensionCache cache = WorldBlockCache.getDimension(this.mob.level().dimension());
-        if (cache != null) {
-            Vec3 fromEyes = this.mob.getEyePosition();
-            Vec3 toEyes = target.getEyePosition();
-            Vec3 delta = toEyes.subtract(fromEyes);
-            double dist = delta.length();
+        if (cache != null && target.level() == this.mob.level()) {
+            Vec3 fromEyes = new Vec3(this.mob.getX(), this.mob.getEyeY(), this.mob.getZ());
+            Vec3 toEyes = new Vec3(target.getX(), target.getEyeY(), target.getZ());
 
-            if (dist <= 128.0) {
-                if (dist < 0.05) {
-                    visible = true;
-                } else {
-                    visible = true;
-                    int steps = Mth.ceil(dist * 3.0);
-                    double stepX = delta.x / steps;
-                    double stepY = delta.y / steps;
-                    double stepZ = delta.z / steps;
-
-                    double x = fromEyes.x;
-                    double y = fromEyes.y;
-                    double z = fromEyes.z;
-                    int lastBx = Integer.MIN_VALUE, lastBy = Integer.MIN_VALUE, lastBz = Integer.MIN_VALUE;
-
-                    for (int i = 1; i < steps; i++) {
-                        x += stepX;
-                        y += stepY;
-                        z += stepZ;
-                        int bx = Mth.floor(x);
-                        int by = Mth.floor(y);
-                        int bz = Mth.floor(z);
-                        if (bx == lastBx && by == lastBy && bz == lastBz) continue;
-                        lastBx = bx;
-                        lastBy = by;
-                        lastBz = bz;
-
-                        BlockState state = cache.getBlockState(bx, by, bz);
-                        if (state.isAir() || !state.canOcclude()) continue;
-
-                        VoxelShape shape = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-                        if (shape.isEmpty()) continue;
-
-                        AABB pointBox = new AABB(x - 0.02, y - 0.02, z - 0.02, x + 0.02, y + 0.02, z + 0.02);
-                        for (AABB part : shape.toAabbs()) {
-                            if (part.move(bx, by, bz).intersects(pointBox)) {
-                                visible = false;
-                                break;
-                            }
-                        }
-                        if (!visible) break;
-                    }
-                }
+            if (toEyes.distanceToSqr(fromEyes) <= 128.0 * 128.0) {
+                BlockHitResult hit = BlockGetter.traverseBlocks(
+                        fromEyes,
+                        toEyes,
+                        cache,
+                        (dimCache, pos) -> {
+                            BlockState state = dimCache.getBlockState(pos.getX(), pos.getY(), pos.getZ());
+                            if (state.isAir()) return null;
+                            VoxelShape shape = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+                            if (shape.isEmpty()) return null;
+                            return shape.clip(fromEyes, toEyes, pos);
+                        },
+                        dimCache -> null
+                );
+                visible = (hit == null || hit.getType() == HitResult.Type.MISS);
             }
         }
 

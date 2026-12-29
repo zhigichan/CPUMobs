@@ -4,7 +4,6 @@ import com.zhigichan.cpumobs.api.IParallelEntity;
 import com.zhigichan.cpumobs.api.IParallelWorld;
 import com.zhigichan.cpumobs.core.ParallelEventQueues;
 import com.zhigichan.cpumobs.debug.ThreadMonitorPacket;
-import com.zhigichan.cpumobs.debug.VillagerDebugTracker;
 import com.zhigichan.cpumobs.engine.SpatialGrid;
 import com.zhigichan.cpumobs.thread.CpuEngine;
 import com.zhigichan.cpumobs.world.ParallelSpawner;
@@ -44,7 +43,6 @@ public class CpuMobs {
         NeoForge.EVENT_BUS.addListener(this::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(this::onServerStopping);
         NeoForge.EVENT_BUS.addListener(this::onServerTickPre);
-        NeoForge.EVENT_BUS.addListener(this::onServerTickPost);
     }
 
     private void onConfigEvent(final ModConfigEvent event) {
@@ -106,7 +104,6 @@ public class CpuMobs {
         ParallelSpawner.clear();
         WorldBlockCache.clearAll();
         ParallelEventQueues.clearAll();
-        VillagerDebugTracker.clear();
         com.zhigichan.cpumobs.ModConfig.clearEntityFilterCache();
     }
 
@@ -124,9 +121,5 @@ public class CpuMobs {
         }
         ACTIVE_LEVELS = levels;
         WorldBlockCache.capturePlayers(levels);
-    }
-
-    private void onServerTickPost(final ServerTickEvent.Post event) {
-        VillagerDebugTracker.tick(event.getServer());
     }
 }
