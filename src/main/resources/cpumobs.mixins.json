@@ -19,6 +19,7 @@
     "compat.sable.SablePathNavigationMixin",
     "compat.sable.SableSaveGuardMixin",
     "compat.sable.SableVectorsMixin",
+    "compat.tacz.TaczSyncedEntityDataMixin",
     "entity.AnimalMixin",
     "entity.EntityMixin",
     "entity.ItemEntityMixin",

@@ -1,13 +1,14 @@
-// ThreadMonitorPacket.java (в пакет com.zhigichan.cpumobs.debug)
 package com.zhigichan.cpumobs.debug;
 
 import com.zhigichan.cpumobs.CpuMobs;
 import com.zhigichan.cpumobs.client.ThreadMonitorScreen;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -76,10 +77,18 @@ public class ThreadMonitorPacket {
         }
     }
 
+    private static boolean canAccessMonitor(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) return false;
+        return server.isSingleplayerOwner(player.getGameProfile()) || player.hasPermissions(2);
+    }
+
     public static void handleRequestOnServer(RequestPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            // Если клиент не установил мод или не открыл окно — сервер вообще не тратит ресурсы на отправку
             if (context.player() instanceof ServerPlayer serverPlayer && payload.active()) {
+                if (!canAccessMonitor(serverPlayer)) {
+                    return;
+                }
                 List<CoreSnapshot> list = new ArrayList<>();
                 for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
                     list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
@@ -91,13 +100,16 @@ public class ThreadMonitorPacket {
     }
 
     public static void handleSyncOnClient(SyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ClientHandler.update(payload.cores()));
+        context.enqueueWork(() -> ClientHandler.updateAndOpen(payload.cores()));
     }
 
-    // Изолированный внутренний класс, чтобы Dedicated Server никогда не загружал класс Screen
     private static class ClientHandler {
-        private static void update(List<CoreSnapshot> cores) {
+        private static void updateAndOpen(List<CoreSnapshot> cores) {
             ThreadMonitorScreen.updateData(cores);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen == null) {
+                mc.setScreen(new ThreadMonitorScreen());
+            }
         }
     }
 }

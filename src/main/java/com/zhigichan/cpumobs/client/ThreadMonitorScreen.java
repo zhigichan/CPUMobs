@@ -29,7 +29,6 @@ public class ThreadMonitorScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        PacketDistributor.sendToServer(new ThreadMonitorPacket.RequestPayload(true));
     }
 
     @Override

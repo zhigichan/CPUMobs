@@ -2,6 +2,7 @@ package com.zhigichan.cpumobs.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.zhigichan.cpumobs.CpuMobs;
+import com.zhigichan.cpumobs.debug.ThreadMonitorPacket;
 import com.zhigichan.cpumobs.thread.CpuEngine;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -10,6 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = CpuMobs.MODID, value = Dist.CLIENT)
@@ -35,8 +37,8 @@ public final class CpuMobsClient {
             CpuEngine.isServerPaused = mc.isPaused();
         }
         while (OPEN_MONITOR_KEY.consumeClick()) {
-            if (mc.screen == null) {
-                mc.setScreen(new ThreadMonitorScreen());
+            if (mc.screen == null && mc.player != null) {
+                PacketDistributor.sendToServer(new ThreadMonitorPacket.RequestPayload(true));
             }
         }
     }
