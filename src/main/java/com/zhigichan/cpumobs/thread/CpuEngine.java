@@ -173,10 +173,6 @@ public class CpuEngine {
                         }
                     }
 
-                    if (!level.shouldTickBlocksAt(entity.chunkPosition().toLong())) {
-                        continue;
-                    }
-
                     occupied++;
                     entity.setOldPosAndRot();
                     entity.tickCount++;

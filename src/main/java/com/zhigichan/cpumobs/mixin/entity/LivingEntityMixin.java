@@ -63,15 +63,14 @@ public abstract class LivingEntityMixin {
     @Inject(method = "pushEntities", at = @At("HEAD"), cancellable = true)
     private void cpumobs$fastSpatialCrowdPush(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (cpumobs$isWorker(self)
-                && ModConfig.ENABLE_ASYNC_MOBS.get()
-                && ((IParallelEntity) self).cpumobs$isParallelManaged()) {
-            SpatialGrid.updateEntityCell(self);
-            int interval = ModConfig.PUSH_TICK_INTERVAL.get();
-            if (interval <= 1 || ((self.tickCount + self.getId()) % interval == 0)) {
-                HitboxSolver.applyCrowdPush(self, ModConfig.PUSH_IMPULSE_SCALE.get());
+        if (cpumobs$isWorker(self)) {
+            if (self.isAlive()
+                    && ModConfig.ENABLE_ASYNC_MOBS.get()
+                    && ((IParallelEntity) self).cpumobs$isParallelManaged()) {
+                SpatialGrid.updateEntityCell(self);
+                HitboxSolver.applyCrowdPush(self, 1.0);
+                BlockPushSolver.resolveBlockPush(self);
             }
-            BlockPushSolver.resolveBlockPush(self);
             ci.cancel();
         }
     }

@@ -111,9 +111,11 @@ dependencies {
             prefer '0.4.1'
         }
     }
+
     compileOnly files("libs/tacz-forge-1.20.1-1.2.0-hotfix2.jar")
     modImplementation 'local:create-1.20.1:6.0.8'
     modImplementation "maven.modrinth:spark:1.10.53-forge"
+    compileOnly "curse.maven:before-the-fall-1767236:10039632"
 
 
 

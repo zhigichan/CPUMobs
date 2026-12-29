@@ -4,6 +4,7 @@ import com.zhigichan.cpumobs.ModConfig;
 import com.zhigichan.cpumobs.core.ParallelEventQueues;
 import com.zhigichan.cpumobs.world.WorldBlockCache;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameRules;
@@ -15,25 +16,22 @@ import java.util.List;
 
 public final class HitboxSolver {
 
+    private static final int MAX_PUSH_NEIGHBORS = 16;
+    private static final int MAX_CRAMMING_CHECK_NEIGHBORS = 32;
+    private static final double MAX_TOTAL_PUSH_SPEED = 0.45;
+    private static final double MAX_TOTAL_PUSH_SPEED_SQ = MAX_TOTAL_PUSH_SPEED * MAX_TOTAL_PUSH_SPEED;
+
     private HitboxSolver() {}
 
     public static void applyCrowdPush(LivingEntity current, double impulseScale) {
         if (!ModConfig.ENABLE_CROWD_PUSH.get()) return;
         if (!current.isAlive() || current.isVehicle() || current.isPassenger() || current.noPhysics) return;
 
-        int maxPushNeighbors = ModConfig.MAX_PUSH_NEIGHBORS.get();
-        int maxCheckNeighbors = Math.max(maxPushNeighbors, ModConfig.MAX_CRAMMING_CHECK_NEIGHBORS.get());
-        double minPen = ModConfig.MIN_PENETRATION_MULTIPLIER.get();
-        double maxPen = Math.max(minPen, ModConfig.MAX_PENETRATION_MULTIPLIER.get());
-        double maxSpeed = ModConfig.MAX_TOTAL_PUSH_SPEED.get();
-        double maxSpeedSq = maxSpeed * maxSpeed;
-
         double pushX = 0.0;
         double pushZ = 0.0;
         int checkedCount = 0;
 
         AABB box = current.getBoundingBox();
-        double halfCurW = (box.maxX - box.minX) * 0.5;
         ResourceKey<Level> dim = current.level().dimension();
         int dimHash = dim.location().hashCode();
 
@@ -67,32 +65,30 @@ public final class HitboxSolver {
                                 || living.noPhysics || current.isPassengerOfSameVehicle(other)) {
                             continue;
                         }
-                        AABB otherBox = other.getBoundingBox();
-                        if (box.intersects(otherBox)) {
-                            if (checkedCount != maxPushNeighbors && checkedCount == Math.min(checkedCount, maxPushNeighbors - 1)) {
+                        if (box.intersects(other.getBoundingBox())) {
+                            if (checkedCount < MAX_PUSH_NEIGHBORS) {
                                 double dx = curX - other.getX();
                                 double dz = curZ - other.getZ();
-                                double distSq = dx * dx + dz * dz;
-                                double combinedHalfW = halfCurW + (otherBox.maxX - otherBox.minX) * 0.5;
+                                double absMax = Mth.absMax(dx, dz);
 
-                                if (Double.compare(0.0001, distSq) == -1) {
-                                    double dist = Math.sqrt(distSq);
-                                    double overlap = Math.max(0.0, combinedHalfW - dist);
-                                    double pen = Math.min(1.0, overlap / Math.max(0.05, combinedHalfW));
-                                    double spring = minPen + (maxPen - minPen) * pen;
-                                    // Каждый пересекающийся сосед даёт свой вклад (1 -> x2 -> x3 -> x4 при 5 мобах)
-                                    double force = spring * 0.05 * impulseScale;
-                                    pushX += (dx / dist) * force;
-                                    pushZ += (dz / dist) * force;
+                                if (Double.compare(0.01, absMax) == -1) {
+                                    double sqrtDist = Math.sqrt(absMax);
+                                    double nx = dx / sqrtDist;
+                                    double nz = dz / sqrtDist;
+                                    double inv = Math.min(1.0, 1.0 / sqrtDist);
+
+                                    double force = inv * 0.10 * impulseScale;
+                                    pushX += nx * force;
+                                    pushZ += nz * force;
                                 } else {
                                     double angle = ((currId * 31 + other.getId()) & 255) * (Math.PI * 2.0 / 256.0);
-                                    double force = 0.05 * impulseScale * maxPen;
+                                    double force = 0.10 * impulseScale;
                                     pushX += Math.cos(angle) * force;
                                     pushZ += Math.sin(angle) * force;
                                 }
                             }
 
-                            if (maxCheckNeighbors == ++checkedCount) {
+                            if (MAX_CRAMMING_CHECK_NEIGHBORS == ++checkedCount) {
                                 break outerLoop;
                             }
                         }
@@ -119,20 +115,18 @@ public final class HitboxSolver {
                     || Double.compare(3.0, Math.abs(dy)) == -1) {
                 continue;
             }
-            AABB pBox = p.boundingBox();
-            if (box.intersects(pBox)) {
-                double distSq = dx * dx + dz * dz;
-                double combinedHalfW = halfCurW + (pBox.maxX - pBox.minX) * 0.5;
-                if (Double.compare(0.0001, distSq) == -1) {
-                    double dist = Math.sqrt(distSq);
-                    double overlap = Math.max(0.0, combinedHalfW - dist);
-                    double pen = Math.min(1.0, overlap / Math.max(0.05, combinedHalfW));
-                    double spring = minPen + (maxPen - minPen) * pen;
-                    double force = spring * 0.05 * impulseScale;
-                    pushX += (dx / dist) * force;
-                    pushZ += (dz / dist) * force;
+            if (box.intersects(p.boundingBox())) {
+                double absMax = Mth.absMax(dx, dz);
+                if (Double.compare(0.01, absMax) == -1) {
+                    double sqrtDist = Math.sqrt(absMax);
+                    double nx = dx / sqrtDist;
+                    double nz = dz / sqrtDist;
+                    double inv = Math.min(1.0, 1.0 / sqrtDist);
+                    double force = inv * 0.10 * impulseScale;
+                    pushX += nx * force;
+                    pushZ += nz * force;
                 }
-                if (maxCheckNeighbors == ++checkedCount) {
+                if (MAX_CRAMMING_CHECK_NEIGHBORS == ++checkedCount) {
                     break;
                 }
             }
@@ -141,8 +135,8 @@ public final class HitboxSolver {
         double totalSq = pushX * pushX + pushZ * pushZ;
         if (Double.compare(totalSq, 1.0E-9) == -1) return;
 
-        if (Double.compare(maxSpeedSq, totalSq) == -1) {
-            double scale = maxSpeed / Math.sqrt(totalSq);
+        if (Double.compare(MAX_TOTAL_PUSH_SPEED_SQ, totalSq) == -1) {
+            double scale = MAX_TOTAL_PUSH_SPEED / Math.sqrt(totalSq);
             pushX *= scale;
             pushZ *= scale;
         }

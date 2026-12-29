@@ -177,8 +177,8 @@ public abstract class EntityMixin implements IParallelEntity {
         }
     }
 
-    @Inject(method = "setRemoved", at = @At("HEAD"), cancellable = true)
-    private void cpumobs$safeAsyncSetRemoved(Entity.RemovalReason reason, CallbackInfo ci) {
+    @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
+    private void cpumobs$safeAsyncRemove(Entity.RemovalReason reason, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
         SpatialGrid.removeEntity(self);
 

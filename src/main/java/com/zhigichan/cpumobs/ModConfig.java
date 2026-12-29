@@ -37,13 +37,6 @@ public class ModConfig {
     public static final ForgeConfigSpec.EnumValue<com.zhigichan.cpumobs.world.ImpulseExplosionSolver.ExplosionMode> EXPLOSION_MODE;
 
     public static final ForgeConfigSpec.BooleanValue ENABLE_CROWD_PUSH;
-    public static final ForgeConfigSpec.IntValue PUSH_TICK_INTERVAL;
-    public static final ForgeConfigSpec.IntValue MAX_PUSH_NEIGHBORS;
-    public static final ForgeConfigSpec.IntValue MAX_CRAMMING_CHECK_NEIGHBORS;
-    public static final ForgeConfigSpec.DoubleValue PUSH_IMPULSE_SCALE;
-    public static final ForgeConfigSpec.DoubleValue MIN_PENETRATION_MULTIPLIER;
-    public static final ForgeConfigSpec.DoubleValue MAX_PENETRATION_MULTIPLIER;
-    public static final ForgeConfigSpec.DoubleValue MAX_TOTAL_PUSH_SPEED;
     public static final ForgeConfigSpec.BooleanValue ENABLE_CROWD_CRAMMING;
 
     private static final Map<EntityType<?>, Boolean> ALLOWED_CACHE = new ConcurrentHashMap<>();
@@ -162,36 +155,14 @@ public class ModConfig {
                 .comment("Включить многопоточное расталкивание хитбоксов между сущностями.")
                 .define("enable_crowd_push", true);
 
-        PUSH_TICK_INTERVAL = BUILDER
-                .comment("Интервал расчёта расталкивания в тиках.")
-                .defineInRange("push_tick_interval", 2, 1, 10);
-
-        MAX_PUSH_NEIGHBORS = BUILDER
-                .comment("Максимальное количество пересекающихся соседей, от которых суммируется импульс выталкивания за один расчёт.")
-                .defineInRange("max_push_neighbors", 8, 1, 32);
-
-        MAX_CRAMMING_CHECK_NEIGHBORS = BUILDER
-                .comment("Максимальное количество проверяемых соседей для подсчёта удушья.")
-                .defineInRange("max_cramming_check_neighbors", 26, 4, 64);
-
-        PUSH_IMPULSE_SCALE = BUILDER
-                .comment("Базовый множитель силы расталкивания.")
-                .defineInRange("push_impulse_scale", 1.6, 0.1, 5.0);
-        MIN_PENETRATION_MULTIPLIER = BUILDER
-                .comment("Минимальный коэффициент выталкивания при лёгком касании краями хитбоксов.")
-                .defineInRange("min_penetration_multiplier", 1.0, 0.1, 2.0);
-        MAX_PENETRATION_MULTIPLIER = BUILDER
-                .comment("Максимальный коэффициент усиления выталкивания при глубоком проникновении мобов друг в друга.")
-                .defineInRange("max_penetration_multiplier", 1.6, 1.0, 8.0);
-        MAX_TOTAL_PUSH_SPEED = BUILDER
-                .comment("Максимальная суммарная скорость выталкивания за один тик.")
-                .defineInRange("max_total_push_speed", 0.24, 0.05, 1.5);
         ENABLE_CROWD_CRAMMING = BUILDER
                 .comment("Включить ванильный урон от удушья (maxEntityCramming).")
                 .define("enable_crowd_cramming", true);
+
         BUILDER.pop();
         SERVER_SPEC = BUILDER.build();
     }
+
     public static List<Integer> parseCores() {
         int availableProcessors = Runtime.getRuntime().availableProcessors();
         int mainServerCore = -1;
@@ -200,7 +171,6 @@ public class ModConfig {
             if (mainServerCore == -1) {
                 mainServerCore = 0;
             }
-            // Фиксируем главный поток сервера на его ядре, чтобы Windows не перекидывала его на ядра воркеров
             CoreAffinityBinder.bindToCore(mainServerCore);
         }
         int htSibling = (mainServerCore >= 0 && availableProcessors > 8) ? (mainServerCore ^ 1) : -1;
@@ -242,14 +212,12 @@ public class ModConfig {
             if (raw == null) continue;
             String p = raw.trim();
             if (p.isEmpty()) continue;
-
-            if (p.equals("*:*") || p.equals("*") || p.equals(fullId) || p.equals(namespaceWildcard)) {
+            if (p.equals(":") || p.equals("*") || p.equals(fullId) || p.equals(namespaceWildcard)) {
                 return true;
             }
         }
         return false;
     }
-
     public static boolean isEntityAllowed(EntityType<?> type) {
         if (!SERVER_SPEC.isLoaded()) return false;
         if (!ENABLE_ASYNC_MOBS.get() || type == null || type == EntityType.PLAYER) return false;
