@@ -16,6 +16,7 @@
     "compat.create.AbstractContraptionEntityMixin",
     "compat.create.CreateTravelMixin",
     "compat.lithium.LithiumNavigationMixin",
+    "compat.sable.SableCollisionSoundMixin",
     "compat.sable.SablePathNavigationMixin",
     "compat.sable.SableSaveGuardMixin",
     "compat.sable.SableVectorsMixin",

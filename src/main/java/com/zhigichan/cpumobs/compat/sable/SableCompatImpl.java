@@ -59,4 +59,8 @@ public final class SableCompatImpl {
             }
         }
     }
+
+    public static boolean isSteppingPhysics() {
+        return dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem.currentlySteppingSystem != null;
+    }
 }

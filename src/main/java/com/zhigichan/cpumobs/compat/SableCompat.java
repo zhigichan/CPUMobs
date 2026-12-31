@@ -24,4 +24,8 @@ public final class SableCompat {
             SableCompatImpl.warmSubLevelAround(level, entity);
         }
     }
+
+    public static boolean isSteppingPhysics() {
+        return IS_LOADED && SableCompatImpl.isSteppingPhysics();
+    }
 }

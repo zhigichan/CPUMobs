@@ -4,8 +4,10 @@ import com.zhigichan.cpumobs.thread.CoreAffinityBinder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
+import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -39,6 +41,12 @@ public class ModConfig {
     // Секция настроек расталкивания хитбоксов (Hitbox Push Settings)
     public static final ModConfigSpec.BooleanValue ENABLE_CROWD_PUSH;
     public static final ModConfigSpec.BooleanValue ENABLE_CROWD_CRAMMING;
+
+    // Секция настроек совместимости и исправлений для Sable (создаётся только при наличии мода sable)
+    @Nullable
+    public static final ModConfigSpec.BooleanValue ENABLE_SABLE_PATHFINDER_FIX;
+    @Nullable
+    public static final ModConfigSpec.BooleanValue ENABLE_SABLE_SOUND_DEDUPE;
 
     private static final Map<EntityType<?>, Boolean> ALLOWED_CACHE = new ConcurrentHashMap<>();
 
@@ -96,7 +104,6 @@ public class ModConfig {
         SMART_VILLAGER_POINT = BUILDER
                 .comment("Умный выбор точки подхода жителей к рабочим станкам (как у пчёл к улью: ближайшая свободная клетка пола без запрыгивания на станок).")
                 .define("smart_villager_point", true);
-
 
         PARALLEL_ENTITIES = BUILDER
                 .comment("Белый список сущностей для многопоточной обработки. Поддерживает '*' (все подходящие мобы и предметы), маски модов ('modid:*') и точные ID ('minecraft:zombie').")
@@ -166,7 +173,29 @@ public class ModConfig {
                 .comment("Включить ванильный урон от удушья (maxEntityCramming), если в одной точке скопилось слишком много мобов.")
                 .define("enable_crowd_cramming", true);
         BUILDER.pop();
+
+        if (LoadingModList.get().getModFileById("sable") != null) {
+            BUILDER.push("Sable Fix");
+
+            ENABLE_SABLE_PATHFINDER_FIX = BUILDER
+                    .comment("Перенаправлять поиск пути мобов с локальных координат верфи Sable (30 000 000) на реальную мировую позицию игрока на конструкции.")
+                    .define("enable_sable_pathfinder_fix", true);
+
+            ENABLE_SABLE_SOUND_DEDUPE = BUILDER
+                    .comment("Подавлять 12-кратный звуковой спам и подмену материала на камень при физическом ударе конструкций Sable о блоки.")
+                    .define("enable_sable_sound_dedupe", true);
+            BUILDER.pop();
+        } else {
+            ENABLE_SABLE_PATHFINDER_FIX = null;
+            ENABLE_SABLE_SOUND_DEDUPE = null;
+        }
         SERVER_SPEC = BUILDER.build();
+    }
+    public static boolean isSablePathfinderFixEnabled() {
+        return ENABLE_SABLE_PATHFINDER_FIX != null && ENABLE_SABLE_PATHFINDER_FIX.get();
+    }
+    public static boolean isSableSoundDedupeEnabled() {
+        return ENABLE_SABLE_SOUND_DEDUPE != null && ENABLE_SABLE_SOUND_DEDUPE.get();
     }
     public static List parseCores() {
         int availableProcessors = Runtime.getRuntime().availableProcessors();
@@ -206,14 +235,12 @@ public class ModConfig {
             if (raw == null) continue;
             String p = raw.trim();
             if (p.isEmpty()) continue;
-
-            if (p.equals("*:*") || p.equals("*") || p.equals(fullId) || p.equals(namespaceWildcard)) {
+            if (p.equals(":") || p.equals("*") || p.equals(fullId) || p.equals(namespaceWildcard)) {
                 return true;
             }
         }
         return false;
     }
-
     public static boolean isEntityAllowed(EntityType<?> type) {
         if (!SERVER_SPEC.isLoaded()) return false;
         if (!ENABLE_ASYNC_MOBS.get() || type == null || type == EntityType.PLAYER) return false;
