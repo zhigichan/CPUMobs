@@ -11,8 +11,11 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
+import net.neoforged.bus.api.EventPriority;
 
 @EventBusSubscriber(modid = CpuMobs.MODID, value = Dist.CLIENT)
 public final class CpuMobsClient {
@@ -23,11 +26,47 @@ public final class CpuMobsClient {
             "key.categories.cpumobs"
     );
 
+    public static final KeyMapping EXPAND_PIXELS_KEY = new KeyMapping(
+            "key.cpumobs.monitor_expand",
+            InputConstants.Type.MOUSE,
+            GLFW.GLFW_MOUSE_BUTTON_LEFT,
+            "key.categories.cpumobs"
+    );
+
+    public static final KeyMapping ZOOM_SCALE_KEY = new KeyMapping(
+            "key.cpumobs.monitor_zoom",
+            InputConstants.Type.MOUSE,
+            GLFW.GLFW_MOUSE_BUTTON_RIGHT,
+            "key.categories.cpumobs"
+    );
+
+    public static final KeyMapping ALIGN_RATIO_KEY = new KeyMapping(
+            "key.cpumobs.monitor_align",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_LEFT_SHIFT,
+            "key.categories.cpumobs"
+    );
+
     private CpuMobsClient() {}
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(OPEN_MONITOR_KEY);
+        event.register(EXPAND_PIXELS_KEY);
+        event.register(ZOOM_SCALE_KEY);
+        event.register(ALIGN_RATIO_KEY);
+    }
+
+    public static boolean isBindHeld(KeyMapping mapping) {
+        InputConstants.Key key = mapping.getKey();
+        if (key == InputConstants.UNKNOWN) {
+            return false;
+        }
+        long window = Minecraft.getInstance().getWindow().getWindow();
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+        }
+        return InputConstants.isKeyDown(window, key.getValue());
     }
 
     @SubscribeEvent
@@ -38,8 +77,28 @@ public final class CpuMobsClient {
         }
         while (OPEN_MONITOR_KEY.consumeClick()) {
             if (mc.screen == null && mc.player != null) {
-                PacketDistributor.sendToServer(new ThreadMonitorPacket.RequestPayload(true));
+                mc.setScreen(new ThreadMonitorScreen());
+                if (!ThreadMonitorScreen.isInitialized()) {
+                    PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(
+                            ThreadMonitorScreen.isMasterEnabled(),
+                            true,
+                            ThreadMonitorScreen.getInitialCoreIds()
+                    ));
+                } else {
+                    ThreadMonitorScreen.onEditorOpened();
+                }
             }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderHud(RenderGuiLayerEvent.Post event) {
+        if (!event.getName().equals(VanillaGuiLayers.DEBUG_OVERLAY)) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof ThreadMonitorScreen) && mc.player != null && !mc.options.hideGui) {
+            ThreadMonitorScreen.renderHudOverlay(event.getGuiGraphics());
         }
     }
 }

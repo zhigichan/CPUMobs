@@ -34,6 +34,7 @@ public abstract class EntityMixin implements IParallelEntity {
     @Shadow public abstract void setPosRaw(double x, double y, double z);
     @Shadow public abstract void setBoundingBox(AABB bb);
     @Shadow protected abstract AABB makeBoundingBox();
+    @Shadow protected abstract void handlePortal();
 
     @Unique
     private volatile Object cpumobs$serverEntity = null;
@@ -197,6 +198,18 @@ public abstract class EntityMixin implements IParallelEntity {
             ParallelEventQueues.REMOVALS.offer(
                     new ParallelEventQueues.RemovalTask(self.level().dimension(), self.getId())
             );
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "handlePortal", at = @At("HEAD"), cancellable = true)
+    private void cpumobs$safeAsyncHandlePortal(CallbackInfo ci) {
+        Entity self = (Entity) (Object) this;
+        if (!self.level().isClientSide && self.level().getServer() != null
+                && Thread.currentThread() != self.level().getServer().getRunningThread()) {
+            if (self.portalProcess != null) {
+                self.level().getServer().execute(this::handlePortal);
+            }
             ci.cancel();
         }
     }

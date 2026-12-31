@@ -82,14 +82,24 @@ public class CpuMobs {
     private void registerPayloads(final RegisterPayloadHandlersEvent event) {
         final PayloadRegistrar registrar = event.registrar("1").optional();
         registrar.playToServer(
-                ThreadMonitorPacket.RequestPayload.TYPE,
-                ThreadMonitorPacket.RequestPayload.STREAM_CODEC,
-                ThreadMonitorPacket::handleRequestOnServer
+                ThreadMonitorPacket.SubscribeCorePayload.TYPE,
+                ThreadMonitorPacket.SubscribeCorePayload.STREAM_CODEC,
+                ThreadMonitorPacket::handleSubCoreOnServer
+        );
+        registrar.playToServer(
+                ThreadMonitorPacket.SubscribeListPayload.TYPE,
+                ThreadMonitorPacket.SubscribeListPayload.STREAM_CODEC,
+                ThreadMonitorPacket::handleSubListOnServer
         );
         registrar.playToClient(
                 ThreadMonitorPacket.SyncPayload.TYPE,
                 ThreadMonitorPacket.SyncPayload.STREAM_CODEC,
                 ThreadMonitorPacket::handleSyncOnClient
+        );
+        registrar.playToClient(
+                ThreadMonitorPacket.TickSamplePayload.TYPE,
+                ThreadMonitorPacket.TickSamplePayload.STREAM_CODEC,
+                ThreadMonitorPacket::handleTickSampleOnClient
         );
     }
 

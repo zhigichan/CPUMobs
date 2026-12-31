@@ -197,11 +197,11 @@ public class ModConfig {
     public static boolean isSableSoundDedupeEnabled() {
         return ENABLE_SABLE_SOUND_DEDUPE != null && ENABLE_SABLE_SOUND_DEDUPE.get();
     }
-    public static List parseCores() {
+    public static List<Integer> parseCores() {
         int availableProcessors = Runtime.getRuntime().availableProcessors();
         int mainServerCore = PROTECT_MAIN_SERVER_THREAD.get() ? CoreAffinityBinder.getCurrentProcessorCore() : -1;
         if (RANDOM_CORE_SELECTION.get()) {
-            List pool = new ArrayList<>();
+            List<Integer> pool = new ArrayList<>();
             for (int i = 0; i < availableProcessors; i++) {
                 if (i != mainServerCore) pool.add(i);
             }
@@ -209,7 +209,7 @@ public class ModConfig {
             int count = Math.min(RANDOM_CORE_COUNT.get(), pool.size());
             return new ArrayList<>(pool.subList(0, count));
         }
-        List cores = new ArrayList<>();
+        List<Integer> cores = new ArrayList<>();
         for (String raw : TARGET_CORES.get()) {
             try {
                 int coreId = Integer.parseInt(raw.trim());

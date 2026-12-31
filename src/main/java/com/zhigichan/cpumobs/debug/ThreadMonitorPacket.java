@@ -3,7 +3,6 @@ package com.zhigichan.cpumobs.debug;
 import com.zhigichan.cpumobs.CpuMobs;
 import com.zhigichan.cpumobs.client.ThreadMonitorScreen;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -19,13 +18,31 @@ import java.util.List;
 
 public class ThreadMonitorPacket {
 
-    public record RequestPayload(boolean active) implements CustomPacketPayload {
-        public static final Type<RequestPayload> TYPE =
-                new Type<>(ResourceLocation.fromNamespaceAndPath(CpuMobs.MODID, "monitor_request"));
+    public record SubscribeCorePayload(int coreId, boolean active) implements CustomPacketPayload {
+        public static final Type<SubscribeCorePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(CpuMobs.MODID, "monitor_sub_core"));
 
-        public static final StreamCodec<ByteBuf, RequestPayload> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.BOOL, RequestPayload::active,
-                RequestPayload::new
+        public static final StreamCodec<ByteBuf, SubscribeCorePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, SubscribeCorePayload::coreId,
+                ByteBufCodecs.BOOL, SubscribeCorePayload::active,
+                SubscribeCorePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SubscribeListPayload(boolean masterEnabled, boolean fullSync, List<Integer> coreIds) implements CustomPacketPayload {
+        public static final Type<SubscribeListPayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(CpuMobs.MODID, "monitor_sub_list"));
+
+        public static final StreamCodec<ByteBuf, SubscribeListPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, SubscribeListPayload::masterEnabled,
+                ByteBufCodecs.BOOL, SubscribeListPayload::fullSync,
+                ByteBufCodecs.INT.apply(ByteBufCodecs.list()), SubscribeListPayload::coreIds,
+                SubscribeListPayload::new
         );
 
         @Override
@@ -77,39 +94,61 @@ public class ThreadMonitorPacket {
         }
     }
 
+    public record TickSamplePayload(int coreId, int slots, float tps, float durationMs) implements CustomPacketPayload {
+        public static final Type<TickSamplePayload> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(CpuMobs.MODID, "monitor_tick_sample"));
+
+        public static final StreamCodec<ByteBuf, TickSamplePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.INT, TickSamplePayload::coreId,
+                ByteBufCodecs.INT, TickSamplePayload::slots,
+                ByteBufCodecs.FLOAT, TickSamplePayload::tps,
+                ByteBufCodecs.FLOAT, TickSamplePayload::durationMs,
+                TickSamplePayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     private static boolean canAccessMonitor(ServerPlayer player) {
         MinecraftServer server = player.getServer();
         if (server == null) return false;
         return server.isSingleplayerOwner(player.getGameProfile()) || player.hasPermissions(2);
     }
 
-    public static void handleRequestOnServer(RequestPayload payload, IPayloadContext context) {
+    public static void handleSubCoreOnServer(SubscribeCorePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer serverPlayer && payload.active()) {
-                if (!canAccessMonitor(serverPlayer)) {
-                    return;
+            if (context.player() instanceof ServerPlayer player && canAccessMonitor(player)) {
+                ThreadMetricsTracker.subscribeCore(player, payload.coreId(), payload.active());
+            }
+        });
+    }
+
+    public static void handleSubListOnServer(SubscribeListPayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player && canAccessMonitor(player)) {
+                ThreadMetricsTracker.applySubscriptions(player, payload.masterEnabled(), payload.coreIds());
+                if (payload.fullSync() && ThreadMetricsTracker.canSendFullSnapshot(player.getUUID())) {
+                    List<CoreSnapshot> list = new ArrayList<>();
+                    for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
+                        list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
+                    }
+                    list.sort(Comparator.comparingInt(CoreSnapshot::coreId));
+                    PacketDistributor.sendToPlayer(player, new SyncPayload(list));
                 }
-                List<CoreSnapshot> list = new ArrayList<>();
-                for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
-                    list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
-                }
-                list.sort(Comparator.comparingInt(CoreSnapshot::coreId));
-                PacketDistributor.sendToPlayer(serverPlayer, new SyncPayload(list));
             }
         });
     }
 
     public static void handleSyncOnClient(SyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ClientHandler.updateAndOpen(payload.cores()));
+        context.enqueueWork(() -> ThreadMonitorScreen.applyFullSnapshot(payload.cores()));
     }
 
-    private static class ClientHandler {
-        private static void updateAndOpen(List<CoreSnapshot> cores) {
-            ThreadMonitorScreen.updateData(cores);
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.screen == null) {
-                mc.setScreen(new ThreadMonitorScreen());
-            }
-        }
+    public static void handleTickSampleOnClient(TickSamplePayload payload, IPayloadContext context) {
+        context.enqueueWork(() -> ThreadMonitorScreen.appendTickSample(
+                payload.coreId(), payload.slots(), payload.tps(), payload.durationMs()
+        ));
     }
 }
