@@ -1,4 +1,8 @@
 {
   "key.categories.cpumobs": "CpuMobs",
-  "key.cpumobs.open_monitor": "Open Thread Monitor"
+  "key.cpumobs.open_monitor": "Open Thread Monitor",
+  "key.cpumobs.monitor_expand": "Monitor: Expand (Samples)",
+  "key.cpumobs.monitor_zoom": "Monitor: Zoom (Scale)",
+  "key.cpumobs.monitor_align": "Monitor: Lock Aspect Ratio"
+
 }

@@ -1,11 +1,16 @@
 package com.zhigichan.cpumobs.debug;
 
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.PacketDistributor;
+
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 public class ThreadMetricsTracker {
-    public static final int HISTORY_SIZE = 120;
+    public static final int HISTORY_SIZE = 240;
 
     public static class CoreMetrics {
         public final int coreId;
@@ -13,6 +18,7 @@ public class ThreadMetricsTracker {
         public int writeIndex = 0;
         public volatile int occupiedChairs = 0;
         public volatile float currentTps = 20.0f;
+        public final CopyOnWriteArraySet<ServerPlayer> subscribers = new CopyOnWriteArraySet<>();
         private long lastSecondWindowStart = System.nanoTime();
         private int ticksInWindow = 0;
 
@@ -34,6 +40,18 @@ public class ThreadMetricsTracker {
                 ticksInWindow = 0;
                 lastSecondWindowStart = now;
             }
+
+            if (!subscribers.isEmpty()) {
+                ThreadMonitorPacket.TickSamplePayload sample =
+                        new ThreadMonitorPacket.TickSamplePayload(coreId, slotsCount, currentTps, durationMs);
+                for (ServerPlayer player : subscribers) {
+                    if (player.hasDisconnected()) {
+                        subscribers.remove(player);
+                    } else {
+                        ThreadMonitorPacket.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), sample);
+                    }
+                }
+            }
         }
 
         public synchronized float[] getOrderedHistory() {
@@ -46,9 +64,11 @@ public class ThreadMetricsTracker {
     }
 
     private static final Map<Integer, CoreMetrics> METRICS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_FULL_SYNC_MS = new ConcurrentHashMap<>();
 
     public static void init(List<Integer> cores) {
         METRICS.clear();
+        LAST_FULL_SYNC_MS.clear();
         for (int coreId : cores) {
             METRICS.put(coreId, new CoreMetrics(coreId));
         }
@@ -56,6 +76,35 @@ public class ThreadMetricsTracker {
 
     public static void clear() {
         METRICS.clear();
+        LAST_FULL_SYNC_MS.clear();
+    }
+
+    public static void subscribeCore(ServerPlayer player, int coreId, boolean active) {
+        CoreMetrics m = METRICS.get(coreId);
+        if (m != null) {
+            if (active) m.subscribers.add(player);
+            else m.subscribers.remove(player);
+        }
+    }
+
+    public static void applySubscriptions(ServerPlayer player, boolean masterEnabled, List<Integer> activeIds) {
+        for (CoreMetrics m : METRICS.values()) {
+            if (masterEnabled && activeIds.contains(m.coreId)) {
+                m.subscribers.add(player);
+            } else {
+                m.subscribers.remove(player);
+            }
+        }
+    }
+
+    public static boolean canSendFullSnapshot(UUID playerId) {
+        long now = System.currentTimeMillis();
+        Long last = LAST_FULL_SYNC_MS.get(playerId);
+        if (last != null && now - last < 3000L) {
+            return false;
+        }
+        LAST_FULL_SYNC_MS.put(playerId, now);
+        return true;
     }
 
     public static void record(int coreId, long durationNanos, int occupiedSlots) {

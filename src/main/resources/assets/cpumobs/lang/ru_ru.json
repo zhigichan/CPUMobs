@@ -1,4 +1,8 @@
 {
   "key.categories.cpumobs": "CpuMobs",
-  "key.cpumobs.open_monitor": "Открыть монитор потоков"
+  "key.cpumobs.open_monitor": "Открыть монитор потоков",
+  "key.cpumobs.monitor_expand": "Монитор: Расширение (пиксели)",
+  "key.cpumobs.monitor_zoom": "Монитор: Увеличение (зум)",
+  "key.cpumobs.monitor_align": "Монитор: Выравнивание пропорций"
+
 }

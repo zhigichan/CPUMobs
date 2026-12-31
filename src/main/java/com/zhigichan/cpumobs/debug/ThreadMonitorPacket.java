@@ -2,7 +2,6 @@ package com.zhigichan.cpumobs.debug;
 
 import com.zhigichan.cpumobs.CpuMobs;
 import com.zhigichan.cpumobs.client.ThreadMonitorScreen;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -34,10 +33,18 @@ public class ThreadMonitorPacket {
         int id = 0;
         CHANNEL.registerMessage(
                 id++,
-                RequestPayload.class,
-                RequestPayload::encode,
-                RequestPayload::decode,
-                RequestPayload::handle,
+                SubscribeCorePayload.class,
+                SubscribeCorePayload::encode,
+                SubscribeCorePayload::decode,
+                SubscribeCorePayload::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER)
+        );
+        CHANNEL.registerMessage(
+                id++,
+                SubscribeListPayload.class,
+                SubscribeListPayload::encode,
+                SubscribeListPayload::decode,
+                SubscribeListPayload::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER)
         );
         CHANNEL.registerMessage(
@@ -48,16 +55,91 @@ public class ThreadMonitorPacket {
                 SyncPayload::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT)
         );
+        CHANNEL.registerMessage(
+                id++,
+                TickSamplePayload.class,
+                TickSamplePayload::encode,
+                TickSamplePayload::decode,
+                TickSamplePayload::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT)
+        );
     }
 
-    public static void sendToServer(boolean active) {
-        CHANNEL.sendToServer(new RequestPayload(active));
+    public static void sendSubscribeCore(int coreId, boolean active) {
+        CHANNEL.sendToServer(new SubscribeCorePayload(coreId, active));
+    }
+
+    public static void sendSubscribeList(boolean masterEnabled, boolean fullSync, List<Integer> coreIds) {
+        CHANNEL.sendToServer(new SubscribeListPayload(masterEnabled, fullSync, coreIds));
     }
 
     private static boolean canAccessMonitor(ServerPlayer player) {
         MinecraftServer server = player.getServer();
         if (server == null) return false;
         return server.isSingleplayerOwner(player.getGameProfile()) || player.hasPermissions(2);
+    }
+
+    public record SubscribeCorePayload(int coreId, boolean active) {
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeInt(this.coreId);
+            buf.writeBoolean(this.active);
+        }
+
+        public static SubscribeCorePayload decode(FriendlyByteBuf buf) {
+            return new SubscribeCorePayload(buf.readInt(), buf.readBoolean());
+        }
+
+        public static void handle(SubscribeCorePayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context context = ctxSupplier.get();
+            context.enqueueWork(() -> {
+                ServerPlayer player = context.getSender();
+                if (player != null && canAccessMonitor(player)) {
+                    ThreadMetricsTracker.subscribeCore(player, payload.coreId(), payload.active());
+                }
+            });
+            context.setPacketHandled(true);
+        }
+    }
+
+    public record SubscribeListPayload(boolean masterEnabled, boolean fullSync, List<Integer> coreIds) {
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeBoolean(this.masterEnabled);
+            buf.writeBoolean(this.fullSync);
+            buf.writeInt(this.coreIds.size());
+            for (int id : this.coreIds) {
+                buf.writeInt(id);
+            }
+        }
+
+        public static SubscribeListPayload decode(FriendlyByteBuf buf) {
+            boolean master = buf.readBoolean();
+            boolean full = buf.readBoolean();
+            int len = buf.readInt();
+            List<Integer> list = new ArrayList<>(len);
+            for (int i = 0; i < len; i++) {
+                list.add(buf.readInt());
+            }
+            return new SubscribeListPayload(master, full, list);
+        }
+
+        public static void handle(SubscribeListPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context context = ctxSupplier.get();
+            context.enqueueWork(() -> {
+                ServerPlayer player = context.getSender();
+                if (player != null && canAccessMonitor(player)) {
+                    ThreadMetricsTracker.applySubscriptions(player, payload.masterEnabled(), payload.coreIds());
+                    if (payload.fullSync() && ThreadMetricsTracker.canSendFullSnapshot(player.getUUID())) {
+                        List<CoreSnapshot> list = new ArrayList<>();
+                        for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
+                            list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
+                        }
+                        list.sort(Comparator.comparingInt(CoreSnapshot::coreId));
+                        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new SyncPayload(list));
+                    }
+                }
+            });
+            context.setPacketHandled(true);
+        }
     }
 
     public record CoreSnapshot(int coreId, int slots, float tps, float[] historyMs) {
@@ -84,35 +166,6 @@ public class ThreadMonitorPacket {
         }
     }
 
-    public record RequestPayload(boolean active) {
-        public void encode(FriendlyByteBuf buf) {
-            buf.writeBoolean(this.active);
-        }
-
-        public static RequestPayload decode(FriendlyByteBuf buf) {
-            return new RequestPayload(buf.readBoolean());
-        }
-
-        public static void handle(RequestPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
-            NetworkEvent.Context context = ctxSupplier.get();
-            context.enqueueWork(() -> {
-                ServerPlayer serverPlayer = context.getSender();
-                if (serverPlayer != null && payload.active()) {
-                    if (!canAccessMonitor(serverPlayer)) {
-                        return;
-                    }
-                    List<CoreSnapshot> list = new ArrayList<>();
-                    for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
-                        list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
-                    }
-                    list.sort(Comparator.comparingInt(CoreSnapshot::coreId));
-                    CHANNEL.send(PacketDistributor.PLAYER.with(() -> serverPlayer), new SyncPayload(list));
-                }
-            });
-            context.setPacketHandled(true);
-        }
-    }
-
     public record SyncPayload(List<CoreSnapshot> cores) {
         public void encode(FriendlyByteBuf buf) {
             buf.writeInt(this.cores.size());
@@ -132,18 +185,29 @@ public class ThreadMonitorPacket {
 
         public static void handle(SyncPayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
             NetworkEvent.Context context = ctxSupplier.get();
-            context.enqueueWork(() -> ClientHandler.updateAndOpen(payload.cores()));
+            context.enqueueWork(() -> ThreadMonitorScreen.applyFullSnapshot(payload.cores()));
             context.setPacketHandled(true);
         }
     }
 
-    private static class ClientHandler {
-        private static void updateAndOpen(List<CoreSnapshot> cores) {
-            ThreadMonitorScreen.updateData(cores);
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.screen == null) {
-                mc.setScreen(new ThreadMonitorScreen());
-            }
+    public record TickSamplePayload(int coreId, int slots, float tps, float durationMs) {
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeInt(this.coreId);
+            buf.writeInt(this.slots);
+            buf.writeFloat(this.tps);
+            buf.writeFloat(this.durationMs);
+        }
+
+        public static TickSamplePayload decode(FriendlyByteBuf buf) {
+            return new TickSamplePayload(buf.readInt(), buf.readInt(), buf.readFloat(), buf.readFloat());
+        }
+
+        public static void handle(TickSamplePayload payload, Supplier<NetworkEvent.Context> ctxSupplier) {
+            NetworkEvent.Context context = ctxSupplier.get();
+            context.enqueueWork(() -> ThreadMonitorScreen.appendTickSample(
+                    payload.coreId(), payload.slots(), payload.tps(), payload.durationMs()
+            ));
+            context.setPacketHandled(true);
         }
     }
 }
