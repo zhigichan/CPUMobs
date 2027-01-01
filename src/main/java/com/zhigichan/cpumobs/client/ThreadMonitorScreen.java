@@ -10,6 +10,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -112,7 +113,19 @@ public class ThreadMonitorScreen extends Screen {
         super(Component.literal("Монитор потоков CpuMobs"));
     }
 
-    public static java.util.List<Integer> getInitialCoreIds() {
+    public static void resetSession() {
+        CORES.clear();
+        ACTIVE_CORES.clear();
+        HUD_CORES.clear();
+        BG_REC_CORES.clear();
+        globalActive = true;
+        globalHud = false;
+        globalBgRec = false;
+        initializedSelection = false;
+        scrollOffset = 0.0;
+    }
+
+    public static List<Integer> getInitialCoreIds() {
         return new ArrayList<>(ACTIVE_CORES);
     }
 
@@ -126,11 +139,11 @@ public class ThreadMonitorScreen extends Screen {
 
     public static void onEditorOpened() {
         if (initializedSelection) {
-            syncSubscriptions(true, Minecraft.getInstance().getWindow().getGuiScaledHeight());
+            sendOpenInstruction();
         }
     }
 
-    public static void applyFullSnapshot(java.util.List<ThreadMonitorPacket.CoreSnapshot> snapshots) {
+    public static void applyFullSnapshot(List<ThreadMonitorPacket.CoreSnapshot> snapshots) {
         for (ThreadMonitorPacket.CoreSnapshot snap : snapshots) {
             ClientCoreData existing = CORES.get(snap.coreId());
             if (existing == null) {
@@ -148,7 +161,7 @@ public class ThreadMonitorScreen extends Screen {
         }
         if (!snapshots.isEmpty() && !initializedSelection) {
             initializedSelection = true;
-            syncSubscriptions(true, Minecraft.getInstance().getWindow().getGuiScaledHeight());
+            sendOpenInstruction();
         }
     }
 
@@ -164,45 +177,38 @@ public class ThreadMonitorScreen extends Screen {
         });
     }
 
-    private static boolean isVisibleOnEditorScreen(ClientCoreData c, int screenHeight) {
-        if (c == null || c.y < 0) return true;
-        int top = (int) (c.y - scrollOffset);
-        int bottom = top + c.boxHeight + 20;
-        return bottom >= 26 && top <= screenHeight;
-    }
-
-    private static void syncSubscriptions(boolean isEditorOpen, int screenHeight) {
-        if (!globalActive) {
-            ThreadMonitorPacket.sendSubscribeList(false, false, java.util.List.of());
+    private static void sendOpenInstruction() {
+        if (!globalActive || ACTIVE_CORES.isEmpty()) {
+            ThreadMonitorPacket.sendSubscribeList(false, false, List.of());
             return;
         }
-        java.util.List<Integer> needed = new ArrayList<>();
-        for (ClientCoreData data : CORES.values()) {
-            int coreId = data.coreId;
-            boolean active = ACTIVE_CORES.contains(coreId);
-            boolean keepForHud = globalHud && HUD_CORES.contains(coreId);
-            boolean keepForBg = globalBgRec && BG_REC_CORES.contains(coreId);
-
-            if (isEditorOpen) {
-                if ((active && isVisibleOnEditorScreen(data, screenHeight)) || keepForHud || keepForBg) {
-                    needed.add(coreId);
-                }
-            } else {
-                if (keepForHud || keepForBg) {
-                    needed.add(coreId);
-                }
-            }
-        }
-        ThreadMonitorPacket.sendSubscribeList(!needed.isEmpty(), false, needed);
+        ThreadMonitorPacket.sendSubscribeList(true, false, new ArrayList<>(ACTIVE_CORES));
     }
 
-    private static java.util.List<ClientCoreData> getSortedCores() {
-        java.util.List<ClientCoreData> list = new ArrayList<>(CORES.values());
+    private static void sendCloseInstruction() {
+        if (!globalActive) {
+            ThreadMonitorPacket.sendSubscribeList(false, false, List.of());
+            return;
+        }
+        List<Integer> keepAlive = new ArrayList<>();
+        for (ClientCoreData data : CORES.values()) {
+            int id = data.coreId;
+            boolean keepBg = globalBgRec && BG_REC_CORES.contains(id);
+            boolean keepHud = globalHud && HUD_CORES.contains(id) && ACTIVE_CORES.contains(id);
+            if (keepBg || keepHud) {
+                keepAlive.add(id);
+            }
+        }
+        ThreadMonitorPacket.sendSubscribeList(!keepAlive.isEmpty(), false, keepAlive);
+    }
+
+    private static List<ClientCoreData> getSortedCores() {
+        List<ClientCoreData> list = new ArrayList<>(CORES.values());
         list.sort(Comparator.comparingInt(c -> c.coreId));
         return list;
     }
 
-    private void ensureDefaultPositions(java.util.List<ClientCoreData> cores, boolean forceReset) {
+    private void ensureDefaultPositions(List<ClientCoreData> cores, boolean forceReset) {
         int usableW = Math.max(DEFAULT_WIDTH, this.width - 16);
         int cols = Math.max(1, (usableW + 10) / (DEFAULT_WIDTH + 10));
         int totalW = cols * DEFAULT_WIDTH + (cols - 1) * 10;
@@ -220,6 +226,15 @@ public class ThreadMonitorScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        ensureDefaultPositions(getSortedCores(), false);
+        if (initializedSelection) {
+            sendOpenInstruction();
+        }
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (CpuMobsClient.OPEN_MONITOR_KEY.matches(keyCode, scanCode)) {
             this.onClose();
@@ -230,7 +245,7 @@ public class ThreadMonitorScreen extends Screen {
 
     @Override
     public void removed() {
-        syncSubscriptions(false, this.height);
+        sendCloseInstruction();
         super.removed();
     }
 
@@ -257,17 +272,13 @@ public class ThreadMonitorScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        java.util.List<ClientCoreData> cores = getSortedCores();
+        List<ClientCoreData> cores = getSortedCores();
         int maxBottom = 0;
         for (ClientCoreData c : cores) {
             maxBottom = Math.max(maxBottom, c.y + c.boxHeight + 26);
         }
         double maxScroll = Math.max(0.0, maxBottom - this.height);
-        double nextScroll = Math.max(0.0, Math.min(maxScroll, scrollOffset - scrollY * 28.0));
-        if (nextScroll != scrollOffset) {
-            scrollOffset = nextScroll;
-            syncSubscriptions(true, this.height);
-        }
+        scrollOffset = Math.max(0.0, Math.min(maxScroll, scrollOffset - scrollY * 28.0));
         return true;
     }
     @Override
@@ -280,7 +291,7 @@ public class ThreadMonitorScreen extends Screen {
                         ACTIVE_CORES.add(c.coreId);
                     }
                 }
-                syncSubscriptions(true, this.height);
+                sendOpenInstruction();
                 return true;
             }
             if (inRect(mouseX, mouseY, gHudX, gHudY, gHudW, 11)) {
@@ -300,7 +311,7 @@ public class ThreadMonitorScreen extends Screen {
                 HUD_CORES.clear();
                 BG_REC_CORES.clear();
                 ensureDefaultPositions(getSortedCores(), true);
-                syncSubscriptions(true, this.height);
+                sendOpenInstruction();
                 return true;
             }
         }
@@ -310,26 +321,29 @@ public class ThreadMonitorScreen extends Screen {
         boolean expandHeld = CpuMobsClient.isBindHeld(CpuMobsClient.EXPAND_PIXELS_KEY);
         boolean zoomHeld = CpuMobsClient.isBindHeld(CpuMobsClient.ZOOM_SCALE_KEY);
         if (button == 0 || button == 1 || expandHeld || zoomHeld) {
-            java.util.List<ClientCoreData> cores = getSortedCores();
+            List<ClientCoreData> cores = getSortedCores();
             ensureDefaultPositions(cores, false);
             for (int i = cores.size() - 1; i >= 0; i--) {
                 ClientCoreData core = cores.get(i);
-                if (!isVisibleOnEditorScreen(core, this.height)) {
-                    continue;
-                }
                 int x = core.x;
                 int screenY = (int) (core.y - scrollOffset);
                 int w = core.width;
                 int boxTop = screenY + 19;
                 int boxBottom = boxTop + core.boxHeight;
+                if (boxBottom < 26 || screenY > this.height) {
+                    continue;
+                }
                 if (button == 0) {
                     if (inRect(mouseX, mouseY, x, screenY - 1, 10, 10)) {
                         toggleSet(ACTIVE_CORES, core.coreId);
-                        if (!ACTIVE_CORES.contains(core.coreId)) {
+                        boolean nowActive = ACTIVE_CORES.contains(core.coreId);
+                        if (!nowActive) {
                             HUD_CORES.remove(core.coreId);
                             BG_REC_CORES.remove(core.coreId);
                         }
-                        syncSubscriptions(true, this.height);
+                        if (globalActive) {
+                            ThreadMonitorPacket.sendSubscribeCore(core.coreId, nowActive);
+                        }
                         return true;
                     }
                     if (inRect(mouseX, mouseY, x + 11, screenY - 1, 10, 10)) {
@@ -338,8 +352,8 @@ public class ThreadMonitorScreen extends Screen {
                             ACTIVE_CORES.add(core.coreId);
                             globalActive = true;
                             globalHud = true;
+                            ThreadMonitorPacket.sendSubscribeCore(core.coreId, true);
                         }
-                        syncSubscriptions(true, this.height);
                         return true;
                     }
                     if (inRect(mouseX, mouseY, x + 22, screenY - 1, 10, 10)) {
@@ -348,8 +362,8 @@ public class ThreadMonitorScreen extends Screen {
                             ACTIVE_CORES.add(core.coreId);
                             globalActive = true;
                             globalBgRec = true;
+                            ThreadMonitorPacket.sendSubscribeCore(core.coreId, true);
                         }
-                        syncSubscriptions(true, this.height);
                         return true;
                     }
                     if (inRect(mouseX, mouseY, x + w - 12, screenY - 2, 12, 12)) {
@@ -453,7 +467,6 @@ public class ThreadMonitorScreen extends Screen {
             this.activeCard = null;
             this.isMovingCard = false;
             this.resizeMask = 0;
-            syncSubscriptions(true, this.height);
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -478,7 +491,7 @@ public class ThreadMonitorScreen extends Screen {
     @Override
     public void render(@NotNull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         this.renderBackground(g);
-        java.util.List<ClientCoreData> cores = getSortedCores();
+        List<ClientCoreData> cores = getSortedCores();
         ensureDefaultPositions(cores, false);
         String activeLabel = "Мониторинг";
         String hudLabel = "Поверх игры";
@@ -507,10 +520,10 @@ public class ThreadMonitorScreen extends Screen {
         Component hoveredTooltip = null;
         g.enableScissor(0, 26, this.width, this.height);
         for (ClientCoreData core : cores) {
-            if (!isVisibleOnEditorScreen(core, this.height)) {
+            int drawY = (int) (core.y - scrollOffset);
+            if (drawY + core.boxHeight + 20 < 26 || drawY > this.height) {
                 continue;
             }
-            int drawY = (int) (core.y - scrollOffset);
             Component tip = renderCard(g, this.font, core, core.x, drawY, true, mouseX, mouseY);
             if (tip != null) {
                 hoveredTooltip = tip;
@@ -527,7 +540,7 @@ public class ThreadMonitorScreen extends Screen {
         }
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        java.util.List<ClientCoreData> cores = getSortedCores();
+        List<ClientCoreData> cores = getSortedCores();
         int screenW = mc.getWindow().getGuiScaledWidth();
         int screenH = mc.getWindow().getGuiScaledHeight();
         int fallbackY = 8;
