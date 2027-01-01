@@ -82,7 +82,7 @@ public class ThreadMonitorScreen extends Screen {
 
     private static final Set<Integer> ACTIVE_CORES = ConcurrentHashMap.newKeySet();
     private static final Set<Integer> HUD_CORES = ConcurrentHashMap.newKeySet();
-    private static final Set<Integer> BG_REC_CORES = ConcurrentHashMap.newKeySet();
+    private static final Set<Integer> BG_REC_CORES = ConcurrentHashMap.newKeySet();// Красный
 
     private static boolean globalActive = true;
     private static boolean globalHud = false;
@@ -109,6 +109,18 @@ public class ThreadMonitorScreen extends Screen {
     private int gBgRecX, gBgRecY, gBgRecW;
     private int resetAllX, resetAllY, resetAllW;
 
+    public static void resetSession() {
+        CORES.clear();
+        ACTIVE_CORES.clear();
+        HUD_CORES.clear();
+        BG_REC_CORES.clear();
+        globalActive = true;
+        globalHud = false;
+        globalBgRec = false;
+        initializedSelection = false;
+        scrollOffset = 0.0;
+    }
+
     public ThreadMonitorScreen() {
         super(Component.literal("Монитор потоков CpuMobs"));
     }
@@ -127,7 +139,7 @@ public class ThreadMonitorScreen extends Screen {
 
     public static void onEditorOpened() {
         if (initializedSelection) {
-            syncSubscriptions(true, Minecraft.getInstance().getWindow().getGuiScaledHeight());
+            sendOpenInstruction();
         }
     }
 
@@ -149,7 +161,7 @@ public class ThreadMonitorScreen extends Screen {
         }
         if (!snapshots.isEmpty() && !initializedSelection) {
             initializedSelection = true;
-            syncSubscriptions(true, Minecraft.getInstance().getWindow().getGuiScaledHeight());
+            sendOpenInstruction();
         }
     }
 
@@ -165,36 +177,37 @@ public class ThreadMonitorScreen extends Screen {
         });
     }
 
-    private static boolean isVisibleOnEditorScreen(ClientCoreData c, int screenHeight) {
-        if (c == null || c.y < 0) return true;
-        int top = (int) (c.y - scrollOffset);
-        int bottom = top + c.boxHeight + 20;
-        return bottom >= 26 && top <= screenHeight;
+    /**
+     * Массовая инструкция серверу при ОТКРЫТИИ GUI:
+     * включить все ядра с зелёной галочкой (ACTIVE_CORES), если общий мониторинг включён.
+     */
+    private static void sendOpenInstruction() {
+        if (!globalActive || ACTIVE_CORES.isEmpty()) {
+            PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(false, false, java.util.List.of()));
+            return;
+        }
+        PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(true, false, new ArrayList<>(ACTIVE_CORES)));
     }
 
-    private static void syncSubscriptions(boolean isEditorOpen, int screenHeight) {
+    /**
+     * Массовая инструкция серверу при ЗАКРЫТИИ GUI:
+     * оставить только те ядра, у которых включена красная (фоновая запись) ИЛИ фиолетовая (HUD) галочка.
+     */
+    private static void sendCloseInstruction() {
         if (!globalActive) {
             PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(false, false, java.util.List.of()));
             return;
         }
-        java.util.List<Integer> needed = new ArrayList<>();
+        java.util.List<Integer> keepAlive = new ArrayList<>();
         for (ClientCoreData data : CORES.values()) {
-            int coreId = data.coreId;
-            boolean active = ACTIVE_CORES.contains(coreId);
-            boolean keepForHud = globalHud && HUD_CORES.contains(coreId);
-            boolean keepForBg = globalBgRec && BG_REC_CORES.contains(coreId);
-
-            if (isEditorOpen) {
-                if ((active && isVisibleOnEditorScreen(data, screenHeight)) || keepForHud || keepForBg) {
-                    needed.add(coreId);
-                }
-            } else {
-                if (keepForHud || keepForBg) {
-                    needed.add(coreId);
-                }
+            int id = data.coreId;
+            boolean keepBg = globalBgRec && BG_REC_CORES.contains(id);
+            boolean keepHud = globalHud && HUD_CORES.contains(id) && ACTIVE_CORES.contains(id);
+            if (keepBg || keepHud) {
+                keepAlive.add(id);
             }
         }
-        PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(!needed.isEmpty(), false, needed));
+        PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(!keepAlive.isEmpty(), false, keepAlive));
     }
 
     private static java.util.List<ClientCoreData> getSortedCores() {
@@ -221,6 +234,15 @@ public class ThreadMonitorScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        ensureDefaultPositions(getSortedCores(), false);
+        if (initializedSelection) {
+            sendOpenInstruction();
+        }
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (CpuMobsClient.OPEN_MONITOR_KEY.matches(keyCode, scanCode)) {
             this.onClose();
@@ -231,7 +253,7 @@ public class ThreadMonitorScreen extends Screen {
 
     @Override
     public void removed() {
-        syncSubscriptions(false, this.height);
+        sendCloseInstruction();
         super.removed();
     }
 
@@ -264,16 +286,13 @@ public class ThreadMonitorScreen extends Screen {
             maxBottom = Math.max(maxBottom, c.y + c.boxHeight + 26);
         }
         double maxScroll = Math.max(0.0, maxBottom - this.height);
-        double nextScroll = Math.max(0.0, Math.min(maxScroll, scrollOffset - scrollY * 28.0));
-        if (nextScroll != scrollOffset) {
-            scrollOffset = nextScroll;
-            syncSubscriptions(true, this.height);
-        }
+        scrollOffset = Math.max(0.0, Math.min(maxScroll, scrollOffset - scrollY * 28.0));
         return true;
     }
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+// Общая зелёная галочка: массово включает/выключает поток на сервере
             if (inRect(mouseX, mouseY, gActiveX, gActiveY, gActiveW, 11)) {
                 globalActive = !globalActive;
                 if (globalActive && ACTIVE_CORES.isEmpty()) {
@@ -281,17 +300,20 @@ public class ThreadMonitorScreen extends Screen {
                         ACTIVE_CORES.add(c.coreId);
                     }
                 }
-                syncSubscriptions(true, this.height);
+                sendOpenInstruction();
                 return true;
             }
+// Общая фиолетовая галочка (HUD)
             if (inRect(mouseX, mouseY, gHudX, gHudY, gHudW, 11)) {
                 globalHud = !globalHud;
                 return true;
             }
+// Общая красная галочка (Фоновая запись)
             if (inRect(mouseX, mouseY, gBgRecX, gBgRecY, gBgRecW, 11)) {
                 globalBgRec = !globalBgRec;
                 return true;
             }
+// Общий сброс
             if (inRect(mouseX, mouseY, resetAllX, resetAllY, resetAllW, 11)) {
                 globalActive = true;
                 globalHud = false;
@@ -301,69 +323,65 @@ public class ThreadMonitorScreen extends Screen {
                 HUD_CORES.clear();
                 BG_REC_CORES.clear();
                 ensureDefaultPositions(getSortedCores(), true);
-                syncSubscriptions(true, this.height);
+                sendOpenInstruction();
                 return true;
             }
         }
-
         if (mouseY < 26) {
             return super.mouseClicked(mouseX, mouseY, button);
         }
-
         boolean expandHeld = CpuMobsClient.isBindHeld(CpuMobsClient.EXPAND_PIXELS_KEY);
         boolean zoomHeld = CpuMobsClient.isBindHeld(CpuMobsClient.ZOOM_SCALE_KEY);
-
         if (button == 0 || button == 1 || expandHeld || zoomHeld) {
             java.util.List<ClientCoreData> cores = getSortedCores();
             ensureDefaultPositions(cores, false);
-
             for (int i = cores.size() - 1; i >= 0; i--) {
                 ClientCoreData core = cores.get(i);
-                if (!isVisibleOnEditorScreen(core, this.height)) {
-                    continue;
-                }
-
                 int x = core.x;
                 int screenY = (int) (core.y - scrollOffset);
                 int w = core.width;
                 int boxTop = screenY + 19;
                 int boxBottom = boxTop + core.boxHeight;
-
+                if (boxBottom < 26 || screenY > this.height) {
+                    continue;
+                }
                 if (button == 0) {
-                    // Зелёный квадратик (активный поток)
+// Зелёный квадратик: мгновенно шлёт серверу вкл/выкл этого потока
                     if (inRect(mouseX, mouseY, x, screenY - 1, 10, 10)) {
                         toggleSet(ACTIVE_CORES, core.coreId);
-                        if (!ACTIVE_CORES.contains(core.coreId)) {
+                        boolean nowActive = ACTIVE_CORES.contains(core.coreId);
+                        if (!nowActive) {
                             HUD_CORES.remove(core.coreId);
                             BG_REC_CORES.remove(core.coreId);
                         }
-                        syncSubscriptions(true, this.height);
+                        if (globalActive) {
+                            PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeCorePayload(core.coreId, nowActive));
+                        }
                         return true;
                     }
-                    // Фиолетовый квадратик (закрепить в HUD поверх игры)
+// Фиолетовый квадратик (HUD поверх игры)
                     if (inRect(mouseX, mouseY, x + 11, screenY - 1, 10, 10)) {
                         toggleSet(HUD_CORES, core.coreId);
                         if (HUD_CORES.contains(core.coreId)) {
                             ACTIVE_CORES.add(core.coreId);
                             globalActive = true;
                             globalHud = true;
+                            PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeCorePayload(core.coreId, true));
                         }
-                        syncSubscriptions(true, this.height);
                         return true;
                     }
-                    // Красный квадратик (фоновая запись при закрытии окна)
+// Красный квадратик (Фоновая запись при закрытии окна)
                     if (inRect(mouseX, mouseY, x + 22, screenY - 1, 10, 10)) {
                         toggleSet(BG_REC_CORES, core.coreId);
                         if (BG_REC_CORES.contains(core.coreId)) {
                             ACTIVE_CORES.add(core.coreId);
                             globalActive = true;
                             globalBgRec = true;
+                            PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeCorePayload(core.coreId, true));
                         }
-                        syncSubscriptions(true, this.height);
                         return true;
                     }
-
-                    // Кнопка индивидуального сброса карточки [↺]
+// Кнопка индивидуального сброса карточки [↺]
                     if (inRect(mouseX, mouseY, x + w - 12, screenY - 2, 12, 12)) {
                         core.width = DEFAULT_WIDTH;
                         core.boxHeight = DEFAULT_BOX_HEIGHT;
@@ -372,14 +390,12 @@ public class ThreadMonitorScreen extends Screen {
                         return true;
                     }
                 }
-
                 int edgeMask = detectResizeMask(mouseX, mouseY, x, boxTop, w, core.boxHeight);
                 if (edgeMask != 0 && (expandHeld || zoomHeld)) {
                     this.activeCard = core;
                     this.isMovingCard = false;
                     this.resizeMask = edgeMask;
                     this.activePixelMode = expandHeld && !zoomHeld;
-
                     this.startX = core.x;
                     this.startY = core.y;
                     this.startW = core.width;
@@ -387,7 +403,6 @@ public class ThreadMonitorScreen extends Screen {
                     this.startSamples = core.visibleSamples;
                     return true;
                 }
-
                 if (button == 0 && inRect(mouseX, mouseY, x, screenY - 2, w, (boxBottom - screenY) + 2)) {
                     this.activeCard = core;
                     this.isMovingCard = true;
@@ -398,7 +413,6 @@ public class ThreadMonitorScreen extends Screen {
                 }
             }
         }
-
         return super.mouseClicked(mouseX, mouseY, button);
     }
     @Override
@@ -469,7 +483,6 @@ public class ThreadMonitorScreen extends Screen {
             this.activeCard = null;
             this.isMovingCard = false;
             this.resizeMask = 0;
-            syncSubscriptions(true, this.height);
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -526,10 +539,10 @@ public class ThreadMonitorScreen extends Screen {
         Component hoveredTooltip = null;
         g.enableScissor(0, 26, this.width, this.height);
         for (ClientCoreData core : cores) {
-            if (!isVisibleOnEditorScreen(core, this.height)) {
+            int drawY = (int) (core.y - scrollOffset);
+            if (drawY + core.boxHeight + 20 < 26 || drawY > this.height) {
                 continue;
             }
-            int drawY = (int) (core.y - scrollOffset);
             Component tip = renderCard(g, this.font, core, core.x, drawY, true, mouseX, mouseY);
             if (tip != null) {
                 hoveredTooltip = tip;

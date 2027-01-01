@@ -101,4 +101,10 @@ public final class CpuMobsClient {
             ThreadMonitorScreen.renderHudOverlay(event.getGuiGraphics());
         }
     }
+
+    @SubscribeEvent
+    public static void onClientLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        ThreadMonitorScreen.resetSession();
+    }
+
 }
