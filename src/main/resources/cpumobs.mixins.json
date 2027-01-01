@@ -9,6 +9,7 @@
     "ai.AvoidEntityGoalMixin",
     "ai.GroundPathNavigationMixin",
     "ai.NearestAttackableTargetGoalMixin",
+    "ai.NearestLivingEntitySensorMixin",
     "ai.PathNavigationMixin",
     "ai.PoiManagerMixin",
     "ai.SensingMixin",

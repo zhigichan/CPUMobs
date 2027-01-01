@@ -22,7 +22,6 @@ import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -44,9 +43,6 @@ public abstract class LevelMixin {
     @Shadow @Final public boolean isClientSide;
     @Shadow @Final private Thread thread;
     @Shadow public abstract ResourceKey<Level> dimension();
-    @Shadow public abstract LevelLightEngine getLightEngine();
-    @Shadow public abstract int getSkyDarken();
-    @Shadow @Nullable public abstract Entity getEntity(int id);
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void cpumobs$replaceCheckedRandom(CallbackInfo ci) {
@@ -143,26 +139,6 @@ public abstract class LevelMixin {
                     this.dimension(), pos.immutable(), state, flags
             ));
             cir.setReturnValue(true);
-        }
-    }
-
-    @Inject(
-            method = "playSound(Lnet/minecraft/world/entity/player/Player;DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V",
-            at = @At("HEAD"),
-            cancellable = true
-    )
-    private void cpumobs$queuePlaySound(
-            @Nullable Player player,
-            double x, double y, double z,
-            SoundEvent sound, SoundSource source,
-            float volume, float pitch,
-            CallbackInfo ci
-    ) {
-        if (this.cpumobs$isWorkerThread()) {
-            ParallelEventQueues.SOUNDS.offer(new ParallelEventQueues.SoundTask(
-                    this.dimension(), x, y, z, sound, source, volume, pitch
-            ));
-            ci.cancel();
         }
     }
 
