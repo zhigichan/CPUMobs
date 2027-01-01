@@ -16,6 +16,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.List;
+
 public final class CpuMobsClient {
     public static final KeyMapping OPEN_MONITOR_KEY = new KeyMapping(
             "key.cpumobs.open_monitor",
@@ -88,12 +90,12 @@ public final class CpuMobsClient {
             while (OPEN_MONITOR_KEY.consumeClick()) {
                 if (mc.screen == null && mc.player != null) {
                     mc.setScreen(new ThreadMonitorScreen());
+                    boolean isAdmin = mc.hasSingleplayerServer() || mc.player.hasPermissions(2);
+                    if (!isAdmin) {
+                        continue;
+                    }
                     if (!ThreadMonitorScreen.isInitialized()) {
-                        ThreadMonitorPacket.sendSubscribeList(
-                                ThreadMonitorScreen.isMasterEnabled(),
-                                true,
-                                ThreadMonitorScreen.getInitialCoreIds()
-                        );
+                        ThreadMonitorPacket.sendSubscribeList(false, true, List.of());
                     } else {
                         ThreadMonitorScreen.onEditorOpened();
                     }

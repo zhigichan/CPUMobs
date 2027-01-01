@@ -1,6 +1,8 @@
 package com.zhigichan.cpumobs.core;
 
+import com.zhigichan.cpumobs.CpuMobs;
 import com.zhigichan.cpumobs.api.IParallelEntity;
+import com.zhigichan.cpumobs.api.IParallelWorld;
 import com.zhigichan.cpumobs.thread.CpuEngine;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -19,7 +21,6 @@ public class MobTable {
 
     private final AtomicReferenceArray<AtomicReferenceArray<Entity>> segments = new AtomicReferenceArray<>(1024);
 
-    // Личные очереди свободных слотов и счетчики занятых ячеек для каждого потока (0 .. threadCount - 1)
     @SuppressWarnings("unchecked")
     private final ConcurrentLinkedQueue<Integer>[] laneFreeSlots = new ConcurrentLinkedQueue[MAX_LANES];
     private final AtomicInteger[] laneNextFresh = new AtomicInteger[MAX_LANES];
@@ -45,16 +46,33 @@ public class MobTable {
         return seg != null ? seg.get(slotId & SEGMENT_MASK) : null;
     }
 
-    // Сажаем моба в тот поток, у которого сейчас меньше всего занятых ячеек
+    public int getLaneActiveCount(int lane) {
+        if (lane < 0 || lane >= MAX_LANES) return 0;
+        return this.laneActiveCount[lane].get();
+    }
+
     public int allocate(Entity entity) {
         int threadCount = Math.max(1, Math.min(MAX_LANES, CpuEngine.allowedCores.size()));
+        List<ServerLevel> levels = CpuMobs.ACTIVE_LEVELS;
 
         int bestLane = 0;
         int minLoad = Integer.MAX_VALUE;
         for (int t = 0; t < threadCount; t++) {
-            int load = this.laneActiveCount[t].get();
-            if (load < minLoad) {
-                minLoad = load;
+            int globalLoad = 0;
+            boolean countedSelf = false;
+            for (int lIdx = 0; lIdx < levels.size(); lIdx++) {
+                MobTable otherTable = ((IParallelWorld) levels.get(lIdx)).cpumobs$getMobTable();
+                if (otherTable == this) {
+                    countedSelf = true;
+                }
+                globalLoad += otherTable.getLaneActiveCount(t);
+            }
+            if (!countedSelf) {
+                globalLoad += this.laneActiveCount[t].get();
+            }
+
+            if (globalLoad < minLoad) {
+                minLoad = globalLoad;
                 bestLane = t;
             }
         }
@@ -115,7 +133,6 @@ public class MobTable {
             }
         }
 
-        // Очищаем пустые верхние сегменты
         for (int s = allocatedSegments.get() - 1; 0 < s; s--) {
             AtomicReferenceArray<Entity> seg = segments.get(s);
             if (seg == null) continue;
@@ -132,7 +149,6 @@ public class MobTable {
             }
         }
 
-        // Пересобираем очереди свободных слотов по дорожкам в пределах оставшихся сегментов
         for (int t = 0; t < MAX_LANES; t++) {
             this.laneFreeSlots[t].clear();
             this.laneNextFresh[t].set(0);
@@ -150,7 +166,6 @@ public class MobTable {
             }
         }
 
-        // Пересаживаем мобов с правой половины в самые незагруженные дорожки слева
         for (Entity mob : rightMobs) {
             allocate(mob);
         }

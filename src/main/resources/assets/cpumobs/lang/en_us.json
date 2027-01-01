@@ -3,6 +3,17 @@
   "key.cpumobs.open_monitor": "Open Thread Monitor",
   "key.cpumobs.monitor_expand": "Monitor: Expand (Samples)",
   "key.cpumobs.monitor_zoom": "Monitor: Zoom (Scale)",
-  "key.cpumobs.monitor_align": "Monitor: Lock Aspect Ratio"
-
+  "key.cpumobs.monitor_align": "Monitor: Lock Aspect Ratio",
+  "gui.cpumobs.monitor.title": "CpuMobs Thread Monitor",
+  "gui.cpumobs.monitor.empty": "Nothing here",
+  "gui.cpumobs.monitor.active": "Monitoring",
+  "gui.cpumobs.monitor.hud": "In-Game HUD",
+  "gui.cpumobs.monitor.bg_rec": "Background Rec",
+  "gui.cpumobs.monitor.hints": "Hints",
+  "gui.cpumobs.monitor.reset": "Reset",
+  "gui.cpumobs.monitor.paused": "paused",
+  "gui.cpumobs.monitor.slots": "%d slots",
+  "gui.cpumobs.monitor.tip_active": "§aThread Monitoring: §ftoggle live data streaming",
+  "gui.cpumobs.monitor.tip_hud": "§dIn-Game HUD: §fpin mini-graph after closing the screen",
+  "gui.cpumobs.monitor.tip_bg_rec": "§cBackground Recording: §fkeep recording history while closed"
 }

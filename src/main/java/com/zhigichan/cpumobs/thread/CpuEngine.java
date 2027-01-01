@@ -33,7 +33,9 @@ public class CpuEngine {
 
     public static void start(List<Integer> rawCores) {
         if (running) return;
-        ThreadDebugLogger.clear();
+        if (ModConfig.ENABLE_DEBUG_LOGS.get()) {
+            ThreadDebugLogger.clear();
+        }
 
         int mainServerCore = ModConfig.PROTECT_MAIN_SERVER_THREAD.get()
                 ? CoreAffinityBinder.getCurrentProcessorCore()
@@ -61,6 +63,7 @@ public class CpuEngine {
         }
 
         if (filteredCores.isEmpty()) return;
+        Collections.sort(filteredCores);
 
         allowedCores = filteredCores;
         ThreadMetricsTracker.init(allowedCores);
@@ -173,6 +176,10 @@ public class CpuEngine {
                         }
                     }
 
+                    if (!level.shouldTickBlocksAt(entity.chunkPosition().toLong())) {
+                        continue;
+                    }
+
                     occupied++;
                     entity.setOldPosAndRot();
                     entity.tickCount++;
@@ -190,7 +197,7 @@ public class CpuEngine {
             long elapsedNs = System.nanoTime() - startNs;
             ThreadMetricsTracker.record(coreId, elapsedNs, occupied);
 
-            if (ModConfig.ENABLE_DEBUG_LOGS.get() && (tickNum % 20) == 0) {
+            if (ModConfig.ENABLE_DEBUG_LOGS.get() && (tickNum % 20) == 0 && occupied != 0) {
                 ThreadDebugLogger.log("CORE-" + coreId,
                         String.format("Занято ячеек: %d | Время: %.2f ms", occupied, elapsedNs / 1_000_000.0));
             }
