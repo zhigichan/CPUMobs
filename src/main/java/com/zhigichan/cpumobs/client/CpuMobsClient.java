@@ -9,13 +9,13 @@ import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
-import net.neoforged.bus.api.EventPriority;
 
 @EventBusSubscriber(modid = CpuMobs.MODID, value = Dist.CLIENT)
 public final class CpuMobsClient {
@@ -78,11 +78,15 @@ public final class CpuMobsClient {
         while (OPEN_MONITOR_KEY.consumeClick()) {
             if (mc.screen == null && mc.player != null) {
                 mc.setScreen(new ThreadMonitorScreen());
+                boolean isAdmin = mc.hasSingleplayerServer() || mc.player.hasPermissions(2);
+                if (!isAdmin) {
+                    continue;
+                }
                 if (!ThreadMonitorScreen.isInitialized()) {
                     PacketDistributor.sendToServer(new ThreadMonitorPacket.SubscribeListPayload(
-                            ThreadMonitorScreen.isMasterEnabled(),
+                            false,
                             true,
-                            ThreadMonitorScreen.getInitialCoreIds()
+                            java.util.List.of()
                     ));
                 } else {
                     ThreadMonitorScreen.onEditorOpened();
@@ -103,8 +107,7 @@ public final class CpuMobsClient {
     }
 
     @SubscribeEvent
-    public static void onClientLogout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ThreadMonitorScreen.resetSession();
     }
-
 }

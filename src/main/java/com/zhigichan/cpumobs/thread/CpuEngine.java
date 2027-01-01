@@ -63,6 +63,7 @@ public class CpuEngine {
         }
 
         if (filteredCores.isEmpty()) return;
+        Collections.sort(filteredCores);
 
         allowedCores = filteredCores;
         ThreadMetricsTracker.init(allowedCores);
@@ -138,7 +139,6 @@ public class CpuEngine {
             List<ServerLevel> levels = CpuMobs.ACTIVE_LEVELS;
             if (levels.isEmpty()) return;
 
-            // Мгновенный выход при остановке или краше сервера — не мешаем выгрузке чанков
             if (levels.get(0).getServer() == null || !levels.get(0).getServer().isRunning()) {
                 stop();
                 return;
@@ -163,8 +163,6 @@ public class CpuEngine {
                     Entity entity = table.get(slotId);
                     if (entity == null || entity.isRemoved()) continue;
 
-                    // Если транспорт везёт непараллельного пассажира (игрока/ванильного моба) — пропускаем ДО тика,
-                    // так как его в этот тик синхронно обрабатывает главный поток
                     if (entity.isVehicle()) {
                         boolean hasMainThreadPassenger = false;
                         for (Entity passenger : entity.getPassengers()) {
@@ -193,7 +191,6 @@ public class CpuEngine {
                     } else {
                         entity.tick();
                     }
-
                 }
             }
 

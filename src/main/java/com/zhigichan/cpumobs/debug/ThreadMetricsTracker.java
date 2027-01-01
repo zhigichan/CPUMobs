@@ -14,8 +14,6 @@ public class ThreadMetricsTracker {
 
     public static class CoreMetrics {
         public final int coreId;
-        public final float[] historyMs = new float[HISTORY_SIZE];
-        public int writeIndex = 0;
         public volatile int occupiedChairs = 0;
         public volatile float currentTps = 20.0f;
         public final CopyOnWriteArraySet<ServerPlayer> subscribers = new CopyOnWriteArraySet<>();
@@ -26,9 +24,7 @@ public class ThreadMetricsTracker {
             this.coreId = coreId;
         }
 
-        public synchronized void recordTick(float durationMs, int slotsCount) {
-            historyMs[writeIndex] = durationMs;
-            writeIndex = (writeIndex + 1) % HISTORY_SIZE;
+        public void recordTick(float durationMs, int slotsCount) {
             occupiedChairs = slotsCount;
 
             ticksInWindow++;
@@ -53,14 +49,6 @@ public class ThreadMetricsTracker {
                 }
             }
         }
-
-        public synchronized float[] getOrderedHistory() {
-            float[] ordered = new float[HISTORY_SIZE];
-            for (int i = 0; i < HISTORY_SIZE; i++) {
-                ordered[i] = historyMs[(writeIndex + i) % HISTORY_SIZE];
-            }
-            return ordered;
-        }
     }
 
     private static final Map<Integer, CoreMetrics> METRICS = new ConcurrentHashMap<>();
@@ -77,16 +65,6 @@ public class ThreadMetricsTracker {
     public static void clear() {
         METRICS.clear();
         LAST_FULL_SYNC_MS.clear();
-    }
-
-    public static void subscribe(ServerPlayer player, boolean active) {
-        for (CoreMetrics m : METRICS.values()) {
-            if (active) {
-                m.subscribers.add(player);
-            } else {
-                m.subscribers.remove(player);
-            }
-        }
     }
 
     public static boolean canSendFullSnapshot(UUID playerId) {

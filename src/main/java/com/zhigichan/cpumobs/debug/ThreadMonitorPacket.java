@@ -133,7 +133,7 @@ public class ThreadMonitorPacket {
                 if (payload.fullSync() && ThreadMetricsTracker.canSendFullSnapshot(player.getUUID())) {
                     List<CoreSnapshot> list = new ArrayList<>();
                     for (ThreadMetricsTracker.CoreMetrics m : ThreadMetricsTracker.getAll().values()) {
-                        list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, m.getOrderedHistory()));
+                        list.add(new CoreSnapshot(m.coreId, m.occupiedChairs, m.currentTps, new float[0]));
                     }
                     list.sort(Comparator.comparingInt(CoreSnapshot::coreId));
                     PacketDistributor.sendToPlayer(player, new SyncPayload(list));

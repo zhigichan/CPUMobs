@@ -1,4 +1,19 @@
 {
   "key.categories.cpumobs": "CpuMobs",
-  "key.cpumobs.open_monitor": "Открыть монитор потоков"
+  "key.cpumobs.open_monitor": "Открыть монитор потоков",
+  "key.cpumobs.monitor_expand": "Монитор: Расширение (пиксели)",
+  "key.cpumobs.monitor_zoom": "Монитор: Увеличение (зум)",
+  "key.cpumobs.monitor_align": "Монитор: Выравнивание пропорций",
+  "gui.cpumobs.monitor.title": "Монитор потоков CpuMobs",
+  "gui.cpumobs.monitor.empty": "Тут ничего нет",
+  "gui.cpumobs.monitor.active": "Мониторинг",
+  "gui.cpumobs.monitor.hud": "Поверх игры",
+  "gui.cpumobs.monitor.bg_rec": "Фоновая запись",
+  "gui.cpumobs.monitor.hints": "Подсказки",
+  "gui.cpumobs.monitor.reset": "Сброс",
+  "gui.cpumobs.monitor.paused": "пауза",
+  "gui.cpumobs.monitor.slots": "%d сл.",
+  "gui.cpumobs.monitor.tip_active": "§aМониторинг потока: §fвкл/выкл получение данных",
+  "gui.cpumobs.monitor.tip_hud": "§dПоверх игры (HUD): §fзакрепить мини-график после закрытия окна",
+  "gui.cpumobs.monitor.tip_bg_rec": "§cФоновая запись: §fпродолжать запись ленты при закрытом окне"
 }
